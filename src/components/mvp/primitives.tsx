@@ -14,14 +14,22 @@ import type { MvpCellState, MvpTier } from "../../types/mvp";
 export const CELL_STYLE: Record<MvpCellState, { bg: string; fg: string; mark: string; label: string }> = {
   met: { bg: T.successSoft, fg: T.success, mark: "✓", label: "Implemented" },
   gap: { bg: T.warnSoft, fg: T.warn, mark: "⚠", label: "Not implemented" },
+  // Deliberately distinct from a gap: the source neither implements nor
+  // refuses it, so whether the processor can is unknown. The action that
+  // resolves it is a question to the connector's support team. Not scored.
+  connector: {
+    bg: "rgba(129, 97, 255, 0.16)",
+    fg: T.accentViolet,
+    mark: "?",
+    label: "Needed connector support — ask the connector's support team",
+  },
   // The processor does not offer this at all, so it is not work outstanding.
   // Excluded from the score rather than counted against the connector.
   na: { bg: T.bgRight, fg: T.textSubtle, mark: "—", label: "Not supported by the processor" },
-  // Deliberately distinct from a gap: the source does not say either way.
-  unknown: { bg: T.bgRight, fg: T.textMuted, mark: "?", label: "Unknown — source is silent" },
-  // A rubric row duplicating another; shown for fidelity, never scored.
-  alias: { bg: "transparent", fg: T.textSubtle, mark: "≡", label: "Alias of another field" },
 };
+
+/** A payment method a capability does not apply to — no cell exists. */
+export const NOT_APPLICABLE = { bg: "transparent", fg: T.border, mark: "·", label: "Not applicable to this payment method" };
 
 /** Connector-level tier. Deliberately quiet: it sits on all 118 rows, so it
  *  marks the row without competing with the capability cells beside it. */
@@ -341,10 +349,9 @@ export function BarRow({
 }
 
 export function Legend({ states }: { states?: MvpCellState[] }) {
-  // Only legend the states actually present. Every cell is now a provable
-  // met/gap, so advertising "unknown" and "alias" invited the reader to look
-  // for grey cells that no longer exist.
-  const shown: MvpCellState[] = states ?? ["met", "gap", "na"];
+  // Only legend the states actually present, so the reader never looks for a
+  // colour the matrix does not contain.
+  const shown: MvpCellState[] = states ?? ["met", "gap", "connector", "na"];
   return (
     <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
       {shown.map((s) => (

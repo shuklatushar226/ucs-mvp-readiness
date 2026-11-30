@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { SidebarLayout } from "../components/NavigationSidebar";
 import { BarRow, Donut, Panel, StatCard } from "../components/mvp/primitives";
 import { T } from "../theme";
-import type { MvpConnector, MvpData } from "../types/mvp";
+import type { MvpData, MvpPaymentMethod } from "../types/mvp";
 import { useMvpData } from "../lib/useMvpData";
+import { ALL_PMS, appliesTo, cellOf, isScored, pmScore, supportQuestions } from "../lib/scoring";
 
 const BUCKETS = [
   { label: "0–19%", lo: 0, hi: 19 },
@@ -47,19 +48,18 @@ function ProvenanceNote({ data }: { data: MvpData }) {
 }
 
 /** Leaderboard row. */
-function LeaderRow({ c, max, color }: { c: MvpConnector; max: number; color: string }) {
+function LeaderRow({ name, value, unit, title, max, color }: {
+  name: string; value: number; unit: string; title: string; max: number; color: string;
+}) {
   return (
-    <div
-      title={`${c.gaps} gaps · ${c.pct}% · ${c.flows.length} flows`}
-      style={{ display: "flex", alignItems: "center", gap: 10, padding: "3px 0" }}
-    >
+    <div title={title} style={{ display: "flex", alignItems: "center", gap: 10, padding: "3px 0" }}>
       <div style={{ width: 186, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, flexShrink: 0, overflow: "hidden" }}>
-        <span style={{ fontSize: 11.5, color: T.text, whiteSpace: "nowrap" }}>{titleCase(c.name)}</span>
+        <span style={{ fontSize: 11.5, color: T.text, whiteSpace: "nowrap" }}>{titleCase(name)}</span>
       </div>
       <div style={{ flex: 1, height: 15, background: T.bgRight, borderRadius: 4, overflow: "hidden" }}>
-        <div style={{ width: `${max > 0 ? (c.effort / max) * 100 : 0}%`, height: "100%", background: color, borderRadius: 4 }} />
+        <div style={{ width: `${max > 0 ? (value / max) * 100 : 0}%`, height: "100%", background: color, borderRadius: 4 }} />
       </div>
-      <div style={{ width: 62, fontSize: 11.5, fontWeight: 600, color: T.textMuted, flexShrink: 0 }}>{c.effort} pts</div>
+      <div style={{ width: 62, fontSize: 11.5, fontWeight: 600, color: T.textMuted, flexShrink: 0 }}>{value} {unit}</div>
     </div>
   );
 }
@@ -67,46 +67,64 @@ function LeaderRow({ c, max, color }: { c: MvpConnector; max: number; color: str
 export function MvpMetricsPage() {
   const { data: DATA } = useMvpData();
   const { capabilities, connectors } = DATA;
+  const [pm, setPm] = useState<MvpPaymentMethod>("card");
+  const pmInfo = DATA.paymentMethods?.length ? DATA.paymentMethods : ALL_PMS.map((id) => ({ id, label: id }));
+  const pmLabel = (id: MvpPaymentMethod) => pmInfo.find((p) => p.id === id)?.label ?? id;
 
   const m = useMemo(() => {
-    const total = connectors.length;
-    const atMvp = connectors.filter((c) => c.gaps === 0).length;
-    const gaps = connectors.reduce((s, c) => s + c.gaps, 0);
-    const effort = connectors.reduce((s, c) => s + c.effort, 0);
-    const avg = total ? Math.round(connectors.reduce((s, c) => s + c.pct, 0) / total) : 0;
+    const scored = connectors.map((c) => ({ c, s: pmScore(c, capabilities, pm) }));
+    const accepted = scored.filter((x) => x.s.accepted);
+    const total = accepted.length;
+    const atMvp = accepted.filter((x) => x.s.gaps === 0).length;
+    const gaps = scored.reduce((n, x) => n + x.s.gaps, 0);
+    const effort = scored.reduce((n, x) => n + x.s.effort, 0);
+    const avg = total ? Math.round(accepted.reduce((n, x) => n + x.s.pct, 0) / total) : 0;
 
+    // Adoption is counted over the connectors that accept this payment method:
+    // "3 / 123 connectors do Apple Pay NTI" mostly measures card-only processors.
     const perCap = capabilities
+      .filter((cap) => appliesTo(cap, pm))
       .map((cap) => {
-        const k = { met: 0, gap: 0, na: 0, unknown: 0, alias: 0 };
-        for (const c of connectors) k[c.cells[cap.id]]++;
+        const k = { met: 0, gap: 0, connector: 0, na: 0 };
+        for (const { c } of accepted) {
+          const st = cellOf(c, cap.id, pm);
+          if (st) k[st]++;
+        }
         return { cap, ...k };
       })
-      .sort((a, b) => Number(a.alias > 0) - Number(b.alias > 0) || b.met - a.met);
+      .sort((a, b) => b.met - a.met);
 
     const histogram = BUCKETS.map((b) => ({
       ...b,
-      count: connectors.filter((c) => c.pct >= b.lo && c.pct <= b.hi).length,
+      count: accepted.filter((x) => x.s.pct >= b.lo && x.s.pct <= b.hi).length,
     }));
 
-    const quickWins = connectors.filter((c) => c.gaps > 0).slice().sort((a, b) => a.effort - b.effort).slice(0, 12);
-    const heaviest = connectors.slice().sort((a, b) => b.effort - a.effort).slice(0, 12);
+    const withGaps = accepted.filter((x) => x.s.gaps > 0);
+    const quickWins = withGaps.slice().sort((a, b) => a.s.effort - b.s.effort).slice(0, 12);
+    const heaviest = accepted.slice().sort((a, b) => b.s.effort - a.s.effort).slice(0, 12);
 
     // Flow implementation counts, straight from the Rust source extraction.
     const flowCount = new Map<string, number>();
     for (const c of connectors) for (const f of c.flows) flowCount.set(f, (flowCount.get(f) ?? 0) + 1);
     const topFlows = [...flowCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 16);
 
-    const unknownCells = connectors.reduce(
-      (s, c) => s + capabilities.filter((cap) => c.cells[cap.id] === "unknown").length, 0);
+    const askCells = scored.reduce((n, x) => n + x.s.connector, 0);
     // Cells the processor cannot do. Tracked separately from gaps so the backlog
     // is not inflated with work that no amount of effort would ever close.
-    const naCells = connectors.reduce((s, c) => s + c.na, 0);
+    const naCells = scored.reduce((n, x) => n + x.s.na, 0);
+    const questions = connectors
+      .map((c) => ({ c, n: supportQuestions(c, capabilities, pmLabel).length }))
+      .filter((x) => x.n > 0)
+      .sort((a, b) => b.n - a.n || a.c.name.localeCompare(b.c.name))
+      .slice(0, 12);
 
-    return { total, atMvp, gaps, effort, avg, perCap, histogram, quickWins, heaviest, topFlows, unknownCells, naCells };
-  }, [capabilities, connectors]);
+    return { total, fleet: connectors.length, atMvp, gaps, effort, avg, perCap, histogram, quickWins, heaviest,
+             topFlows, askCells, naCells, questions };
+  }, [capabilities, connectors, pm]);
 
   const maxBucket = Math.max(...m.histogram.map((h) => h.count), 1);
-  const scoredFields = capabilities.filter((c) => c.confidence === "proven").length;
+  const scoredFields = capabilities.filter((c) => appliesTo(c, pm) && isScored(c, pm)).length;
+  const shownFields = capabilities.filter((c) => appliesTo(c, pm)).length;
 
   return (
     <SidebarLayout>
@@ -120,10 +138,29 @@ export function MvpMetricsPage() {
           <div>
             <h1 style={{ margin: 0, fontSize: 23, fontWeight: 700, letterSpacing: T.tight, color: T.text }}>MVP Metrics</h1>
             <span style={{ fontSize: 12, color: T.textMuted }}>
-              {m.total} connectors · scored on {scoredFields} proven capabilities from UCS Rust source
+              {m.total} of {m.fleet} connectors accept {pmLabel(pm)} · scored on {scoredFields} capabilities from UCS Rust source
             </span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <div role="tablist" style={{ display: "inline-flex", border: `1px solid ${T.border}`, borderRadius: 8, overflow: "hidden" }}>
+              {pmInfo.map((p, i) => (
+                <button
+                  key={p.id}
+                  role="tab"
+                  aria-selected={p.id === pm}
+                  onClick={() => setPm(p.id)}
+                  style={{
+                    padding: "8px 14px", fontSize: 12.5, cursor: "pointer", border: "none",
+                    borderLeft: i ? `1px solid ${T.border}` : "none",
+                    fontWeight: p.id === pm ? 700 : 500,
+                    background: p.id === pm ? T.accentSoft : T.bgElev,
+                    color: p.id === pm ? T.accent : T.textMuted,
+                  }}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
             <Link to="/mvp" style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, fontWeight: 600, color: T.accent, textDecoration: "none", border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 14px", background: T.bgElev }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden>
                 <rect x="3" y="3" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="2" />
@@ -142,14 +179,15 @@ export function MvpMetricsPage() {
             <StatCard label="Average completeness" value={`${m.avg}%`} />
             <StatCard label="Capability gaps" value={m.gaps} tone="warn" hint="cells to close" />
             <StatCard label="Effort remaining" value={`${m.effort} pts`} hint="weighted by rubric" />
-            <StatCard label="Rubric" value={`${scoredFields} / ${capabilities.length}`} hint="proven (scored) / total shown" />
+            <StatCard label="Needed connector support" value={m.askCells} hint="cells to ask vendors about" />
+            <StatCard label="Rubric" value={`${scoredFields} / ${shownFields}`} hint={`scored / shown for ${pmLabel(pm)}`} />
           </div>
 
 
           <div style={{ display: "grid", gridTemplateColumns: "minmax(240px, 1fr) minmax(340px, 2fr)", gap: 18 }}>
-            <Panel title="Fleet completeness" subtitle="mean across all connectors">
+            <Panel title="Fleet completeness" subtitle={`mean across connectors accepting ${pmLabel(pm)}`}>
               <div style={{ display: "flex", justifyContent: "center", padding: "6px 0 2px" }}>
-                <Donut pct={m.avg} caption={`${m.atMvp} of ${m.total} connectors at full MVP`} />
+                <Donut pct={m.avg} caption={`${m.atMvp} of ${m.total} connectors at full ${pmLabel(pm)} MVP`} />
               </div>
             </Panel>
             <Panel title="Distribution" subtitle="share of connectors per completeness band">
@@ -177,36 +215,26 @@ export function MvpMetricsPage() {
             </Panel>
           </div>
 
-          <Panel title="Capability adoption" subtitle={`how many of the ${m.total} connectors implement each rubric item`}>
+          <Panel title="Capability adoption" subtitle={`how many of the ${m.total} connectors accepting ${pmLabel(pm)} implement each column`}>
             <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-              {m.perCap.map(({ cap, met, gap, na, unknown, alias }) => {
-                if (alias > 0) {
-                  return (
-                    <div key={cap.id} title={cap.description} style={{ display: "flex", alignItems: "center", gap: 10, padding: "3px 0" }}>
-                      <div style={{ width: 186, fontSize: 11.5, color: T.textSubtle, textAlign: "right", flexShrink: 0 }}>{cap.label}</div>
-                      <div style={{ flex: 1, height: 15, borderRadius: 4, border: `1px dashed ${T.borderStrong}`, display: "flex", alignItems: "center", paddingLeft: 8, fontSize: 10, color: T.textSubtle, fontStyle: "italic" }}>
-                        alias — duplicates another field, not scored
-                      </div>
-                      <div style={{ width: 62, fontSize: 11.5, color: T.textSubtle, flexShrink: 0 }}>—</div>
-                    </div>
-                  );
-                }
+              {m.perCap.map(({ cap, met, gap, connector, na }) => {
+                const possible = Math.max(m.total - na, 1);
                 return (
                   <BarRow
                     key={cap.id}
-                    label={cap.label}
+                    label={cap.label + (isScored(cap, pm) ? "" : " (not scored)")}
                     value={met}
-                    max={Math.max(m.total - na, 1)}
+                    max={possible}
                     suffix={
                       // Denominator drops connectors whose processor cannot do
                       // this at all: "1 / 119" reads as near-total failure when
                       // the honest figure is "1 of the 45 that could".
                       ` / ${m.total - na}` +
                       (na > 0 ? ` · ${na} n/a` : "") +
-                      (unknown > 0 ? ` · ${unknown}?` : "")
+                      (connector > 0 ? ` · ${connector} ask` : "")
                     }
-                    color={met > (m.total - na) * 0.6 ? T.success : met > (m.total - na) * 0.2 ? T.warn : T.accent}
-                    title={`${cap.label}\n${cap.description}\n\nimplemented ${met} · not implemented ${gap} · not supported ${na} · unknown ${unknown}`}
+                    color={met > possible * 0.6 ? T.success : met > possible * 0.2 ? T.warn : T.accent}
+                    title={`${cap.label} (${pmLabel(pm)})\n${cap.description}\n\nimplemented ${met} · not implemented ${gap} · needed connector support ${connector} · not supported ${na}`}
                   />
                 );
               })}
@@ -215,18 +243,20 @@ export function MvpMetricsPage() {
               <p style={{ fontSize: 11.5, color: T.textMuted, lineHeight: 1.6, marginTop: 14, marginBottom: 0 }}>
                 <strong>{m.naCells} cells are NOT SUPPORTED</strong> — the connector declares the
                 processor has no such capability (the macro&rsquo;s <code style={{ background: T.codeBg, padding: "1px 4px", borderRadius: 3 }}>not_supported</code> list,
-                which raises a different runtime error from <code style={{ background: T.codeBg, padding: "1px 4px", borderRadius: 3 }}>not_implemented</code>).
+                or a <code style={{ background: T.codeBg, padding: "1px 4px", borderRadius: 3 }}>NotSupported</code> refusal, which raise a different runtime error from{" "}
+                <code style={{ background: T.codeBg, padding: "1px 4px", borderRadius: 3 }}>not_implemented</code>).
                 No amount of work closes these, so they are excluded from the score and from effort
-                rather than counted as gaps. Chargeback proof submission alone accounts for most of
-                them: for the majority of processors there is simply no evidence-submission API.
+                rather than counted as gaps.
               </p>
             )}
-            {m.unknownCells > 0 && (
+            {m.askCells > 0 && (
               <p style={{ fontSize: 11.5, color: T.textMuted, lineHeight: 1.6, marginTop: 14, marginBottom: 0 }}>
-                <strong>{m.unknownCells} cells are UNKNOWN</strong> — the UCS source genuinely does not
-                say. Mostly 3DS, where a connector emits a generic processor redirect URL and nothing in
-                the repo reveals whether 3DS runs behind it. Shown as unknown rather than guessed, and
-                excluded from every denominator.
+                <strong>{m.askCells} cells need connector support</strong> — the UCS source neither implements
+                nor refuses them, so nobody has recorded whether the processor can do it. The way to close
+                them is a question to the connector&rsquo;s support team (each connector&rsquo;s drawer lists its
+                questions, ready to paste into an email); the answer goes into the rubric&rsquo;s{" "}
+                <code style={{ background: T.codeBg, padding: "1px 4px", borderRadius: 3 }}>exceptions</code>{" "}
+                as <em>n/a</em> or <em>gap</em>. Excluded from every denominator until then.
               </p>
             )}
           </Panel>
@@ -234,24 +264,36 @@ export function MvpMetricsPage() {
           <Panel title="Flow implementation" subtitle="gRPC flows per connector, extracted from Rust source — the evidence behind the rubric">
             <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
               {m.topFlows.map(([flow, n]) => (
-                <BarRow key={flow} label={flow} value={n} max={m.total} suffix={` / ${m.total}`}
-                        color={n > m.total * 0.6 ? T.success : n > m.total * 0.2 ? T.warn : T.accent} />
+                // Flows are counted over the whole fleet, not over the connectors
+                // accepting the selected payment method.
+                <BarRow key={flow} label={flow} value={n} max={m.fleet} suffix={` / ${m.fleet}`}
+                        color={n > m.fleet * 0.6 ? T.success : n > m.fleet * 0.2 ? T.warn : T.accent} />
               ))}
             </div>
           </Panel>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 18 }}>
-            <Panel title="Quick wins" subtitle="least effort to reach MVP">
+            <Panel title="Quick wins" subtitle={`least effort to reach ${pmLabel(pm)} MVP`}>
               <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                {m.quickWins.map((c) => (
-                  <LeaderRow key={c.name} c={c} max={m.quickWins.at(-1)?.effort ?? 1} color={T.success} />
+                {m.quickWins.map(({ c, s }) => (
+                  <LeaderRow key={c.name} name={c.name} value={s.effort} unit="pts" max={m.quickWins.at(-1)?.s.effort ?? 1}
+                             color={T.success} title={`${s.gaps} gaps · ${s.pct}% on ${pmLabel(pm)}`} />
                 ))}
               </div>
             </Panel>
-            <Panel title="Heaviest lifts" subtitle="most effort to reach MVP">
+            <Panel title="Heaviest lifts" subtitle={`most effort to reach ${pmLabel(pm)} MVP`}>
               <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                {m.heaviest.map((c) => (
-                  <LeaderRow key={c.name} c={c} max={m.heaviest[0]?.effort ?? 1} color={T.accent} />
+                {m.heaviest.map(({ c, s }) => (
+                  <LeaderRow key={c.name} name={c.name} value={s.effort} unit="pts" max={m.heaviest[0]?.s.effort ?? 1}
+                             color={T.accent} title={`${s.gaps} gaps · ${s.pct}% on ${pmLabel(pm)}`} />
+                ))}
+              </div>
+            </Panel>
+            <Panel title="Most open vendor questions" subtitle="needed connector support, deduplicated, all payment methods">
+              <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                {m.questions.map(({ c, n }) => (
+                  <LeaderRow key={c.name} name={c.name} value={n} unit="asks" max={m.questions[0]?.n ?? 1}
+                             color={T.accentViolet} title={`${n} questions for the ${titleCase(c.name)} support team`} />
                 ))}
               </div>
             </Panel>

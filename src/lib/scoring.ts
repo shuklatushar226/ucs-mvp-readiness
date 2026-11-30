@@ -11,12 +11,15 @@ import type {
  * Per-payment-method scoring, mirroring build_mvp.py's score() so the matrix
  * and the generator never disagree about what counts.
  *
- * A payment method is accepted when ACCEPT_CAP is met for it. On a method the
- * connector does not accept, only that acceptance cell counts: a card-only
- * processor is not "20% Apple Pay ready" because its refunds work, and one
- * unbuilt wallet arm does not surface as a dozen gaps.
+ * A payment method is accepted when the GATE capability is met for it. On a
+ * method the connector does not accept, only the ACCEPT_CELL counts (its state
+ * equals the gate's there): a card-only processor is not "20% Apple Pay ready"
+ * because its refunds work, and one unbuilt wallet arm does not surface as a
+ * dozen gaps. Gate capabilities are never rendered as columns or scored.
  */
-export const ACCEPT_CAP = "pay_auto";
+export const GATE_CAP = "accepts";
+export const ACCEPT_CELL = "pay_auto";
+export const GATE_GROUP = "gate";
 export const ALL_PMS: MvpPaymentMethod[] = ["card", "applepay", "googlepay"];
 
 export function capPms(cap: MvpCapability): MvpPaymentMethod[] {
@@ -32,8 +35,17 @@ export function confidenceOf(cap: MvpCapability, pm: MvpPaymentMethod): MvpConfi
   return typeof c === "string" ? c : c?.[pm] ?? "proven";
 }
 
+export function isGate(cap: MvpCapability): boolean {
+  return cap.group === GATE_GROUP;
+}
+
+/** The capabilities shown as matrix columns — everything but the gate. */
+export function columnsOf(caps: MvpCapability[]): MvpCapability[] {
+  return caps.filter((c) => !isGate(c));
+}
+
 export function isScored(cap: MvpCapability, pm: MvpPaymentMethod): boolean {
-  return confidenceOf(cap, pm) !== "best-effort";
+  return !isGate(cap) && confidenceOf(cap, pm) !== "best-effort";
 }
 
 export function cellOf(c: MvpConnector, capId: string, pm: MvpPaymentMethod): MvpCellState | undefined {
@@ -41,12 +53,13 @@ export function cellOf(c: MvpConnector, capId: string, pm: MvpPaymentMethod): Mv
 }
 
 export function acceptanceOf(c: MvpConnector, pm: MvpPaymentMethod): MvpCellState | undefined {
-  return cellOf(c, ACCEPT_CAP, pm);
+  // data generated before the gate existed carried acceptance in pay_auto
+  return cellOf(c, GATE_CAP, pm) ?? cellOf(c, ACCEPT_CELL, pm);
 }
 
 export interface PmScore {
   accepted: boolean;
-  /** pay_auto's state for this method — why it is or is not accepted. */
+  /** The gate's state for this method — why it is or is not accepted. */
   acceptance: MvpCellState | undefined;
   met: number;
   gaps: number;
@@ -63,8 +76,8 @@ export function pmScore(c: MvpConnector, caps: MvpCapability[], pm: MvpPaymentMe
   const accepted = acceptance === "met";
   let met = 0, gaps = 0, na = 0, connector = 0, effort = 0;
   for (const cap of caps) {
-    if (!appliesTo(cap, pm)) continue;
-    if (!accepted && cap.id !== ACCEPT_CAP) continue;
+    if (isGate(cap) || !appliesTo(cap, pm)) continue;
+    if (!accepted && cap.id !== ACCEPT_CELL) continue;
     const st = cellOf(c, cap.id, pm);
     if (st === "connector") connector++;
     if (!isScored(cap, pm)) continue;
@@ -131,7 +144,10 @@ export function supportQuestions(
     }
     if (acc !== "met") continue;
     for (const cap of caps) {
-      if (!appliesTo(cap, pm) || cap.id === ACCEPT_CAP || cellOf(c, cap.id, pm) !== "connector") continue;
+      // the acceptance question above already covers an unaccepted method; on
+      // an accepted one even pay_auto can be open (twoc_twop_paco: does a
+      // pre-auth settle on its own?), so it is asked like any other column
+      if (isGate(cap) || !appliesTo(cap, pm) || cellOf(c, cap.id, pm) !== "connector") continue;
       if (cap.perPm === false) {
         if (askedShared.has(cap.id)) continue;
         askedShared.add(cap.id);

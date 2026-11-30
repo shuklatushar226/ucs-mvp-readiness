@@ -5,7 +5,7 @@ import { BarRow, Donut, Panel, StatCard } from "../components/mvp/primitives";
 import { T } from "../theme";
 import type { MvpData, MvpPaymentMethod } from "../types/mvp";
 import { useMvpData } from "../lib/useMvpData";
-import { ALL_PMS, appliesTo, cellOf, isScored, pmScore, supportQuestions } from "../lib/scoring";
+import { ALL_PMS, appliesTo, cellOf, columnsOf, isScored, pmScore, supportQuestions } from "../lib/scoring";
 
 const BUCKETS = [
   { label: "0–19%", lo: 0, hi: 19 },
@@ -82,7 +82,7 @@ export function MvpMetricsPage() {
 
     // Adoption is counted over the connectors that accept this payment method:
     // "3 / 123 connectors do Apple Pay NTI" mostly measures card-only processors.
-    const perCap = capabilities
+    const perCap = columnsOf(capabilities)
       .filter((cap) => appliesTo(cap, pm))
       .map((cap) => {
         const k = { met: 0, gap: 0, connector: 0, na: 0 };
@@ -123,8 +123,8 @@ export function MvpMetricsPage() {
   }, [capabilities, connectors, pm]);
 
   const maxBucket = Math.max(...m.histogram.map((h) => h.count), 1);
-  const scoredFields = capabilities.filter((c) => appliesTo(c, pm) && isScored(c, pm)).length;
-  const shownFields = capabilities.filter((c) => appliesTo(c, pm)).length;
+  const scoredFields = columnsOf(capabilities).filter((c) => appliesTo(c, pm) && isScored(c, pm)).length;
+  const shownFields = columnsOf(capabilities).filter((c) => appliesTo(c, pm)).length;
 
   return (
     <SidebarLayout>

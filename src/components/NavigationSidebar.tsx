@@ -5,7 +5,9 @@ import mvpData from "../data/mvp.json";
 // mvp.json (~100 KB) rather than connectors.json (1,657 KB): the shared layout
 // pulled the larger file into every route just to print two integers.
 const CONNECTOR_COUNT = (mvpData as { connectors: unknown[] }).connectors.length;
-const CAPABILITY_COUNT = (mvpData as { capabilities: unknown[] }).capabilities.length;
+// The acceptance gate ("group": "gate") is data, not a column, so it is not counted.
+const CAPABILITY_COUNT = (mvpData as { capabilities: { group?: string }[] }).capabilities
+  .filter((c) => c.group !== "gate").length;
 
 const SIDEBAR_WIDTH = 240;
 

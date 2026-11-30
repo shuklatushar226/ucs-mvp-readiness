@@ -6,10 +6,11 @@ import { T } from "../theme";
 import type { MvpCapability, MvpCellState, MvpConnector, MvpPaymentMethod } from "../types/mvp";
 import { useMvpData } from "../lib/useMvpData";
 import {
-  ACCEPT_CAP,
+  ACCEPT_CELL,
   ALL_PMS,
   appliesTo,
   cellOf,
+  columnsOf,
   checklistState,
   confidenceOf,
   isScored,
@@ -99,6 +100,8 @@ export function MvpReadinessPage() {
   const [selected, setSelected] = useState<string | null>(null);
 
   const { capabilities, connectors } = DATA;
+  // The acceptance gate is data, not a column.
+  const columns = useMemo(() => columnsOf(capabilities), [capabilities]);
   const pmInfo = DATA.paymentMethods?.length ? DATA.paymentMethods : ALL_PMS.map((id) => ({ id, label: id }));
   const pmLabel = (id: MvpPaymentMethod) => pmInfo.find((p) => p.id === id)?.label ?? id;
   const groupLabel = (id?: string) => DATA.groups?.find((g) => g.id === id)?.label ?? id ?? "";
@@ -114,7 +117,7 @@ export function MvpReadinessPage() {
   const scoreOf = (c: MvpConnector) => scores.get(c.name)![pm];
 
   /** Columns for the selected payment method, and their header groups. */
-  const visibleCaps = useMemo(() => capabilities.filter((c) => appliesTo(c, pm)), [capabilities, pm]);
+  const visibleCaps = useMemo(() => columns.filter((c) => appliesTo(c, pm)), [columns, pm]);
   const groupSpans = useMemo(() => {
     const spans: { id: string; span: number }[] = [];
     for (const cap of visibleCaps) {
@@ -243,7 +246,7 @@ export function MvpReadinessPage() {
           <div>
             <h1 style={{ margin: 0, fontSize: 23, fontWeight: 700, letterSpacing: T.tight, color: T.text }}>MVP Readiness</h1>
             <span style={{ fontSize: 12, color: T.textMuted }}>
-              {connectors.length} connectors × {capabilities.length} capabilities × {pmInfo.length} payment methods ·{" "}
+              {connectors.length} connectors × {columns.length} capabilities × {pmInfo.length} payment methods ·{" "}
               {DATA.checklist?.length ?? 0} checklist fields · derived from UCS Rust source
             </span>
           </div>
@@ -555,7 +558,7 @@ export function MvpReadinessPage() {
                         const soft = !isScored(cap, pm);
                         // Cells of a method the connector does not accept are shown
                         // but dimmed: they are not counted until it is accepted.
-                        const dim = !!s && !s.accepted && cap.id !== ACCEPT_CAP && cap.perPm !== false;
+                        const dim = !!s && !s.accepted && cap.id !== ACCEPT_CELL && cap.perPm !== false;
                         return (
                           <td
                             key={cap.id}
@@ -602,7 +605,7 @@ export function MvpReadinessPage() {
         {detail && (
           <Drawer
             c={detail}
-            capabilities={capabilities}
+            capabilities={columns}
             pm={pm}
             setPm={setPm}
             pmIds={pmInfo.map((p) => p.id)}

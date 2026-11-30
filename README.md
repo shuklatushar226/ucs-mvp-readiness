@@ -34,8 +34,19 @@ has to be asked; each drawer lists the questions, ready to paste into an email),
 and **n/a** (the processor does not support it). When a vendor answers, record it
 in the rubric column's `exceptions` — `na` if they cannot, `gap` if they can.
 
+A refusal counts only when the code names the thing refused. A generic
+`_ => Err(..)` or `PaymentMethodData::Wallet(_) => Err(..)` is exhaustive-match
+boilerplate, so a cell only it covers stays *needed connector support*. A
+guarded arm (`Pattern if cond => Err`) refuses only its sub-case.
+
+Whether a connector takes a payment method at all is a hidden gate (`accepts`),
+not a column: on a method it does not take, only its one-time-payment cell
+counts. Where a connector always sends the same capture mode (payme and juspay
+are auth-only; four APM processors are sale-only), the capture columns say so.
+
 **Overcapture is blocked in prism core**: the Authorize proto has no overcapture
-field, so no connector can request it yet. The column is marked and not scored.
+field, so no connector can request it yet. It is the last column, marked, and
+not scored.
 
 ## Where the numbers come from
 
@@ -64,29 +75,23 @@ records whether a request could be *built*, not whether the processor accepts it
 four connectors with permissive builders falsely probe as supporting 103 payment
 methods.
 
-## Refresh
+## Refresh — how the data updates itself
 
-`.github/workflows/refresh.yml` runs daily at 03:17 UTC:
+The data is regenerated on the batch machine by [grace-boss][gb], not by a
+GitHub workflow (the old `refresh.yml` is gone):
 
-1. sparse-clones prism `main` (~25 MB of the ~160 MB repo),
-2. regenerates `src/data/mvp.json`,
-3. commits **only if the data moved** — `generatedAt` changes every run, so the
-   comparison deliberately ignores it, otherwise the site would rebuild daily
-   whether or not anything changed,
-4. builds and deploys to Netlify.
+| When | What runs |
+|---|---|
+| `grace-catalog.timer`, 04:00 and 16:00 (≤5 min jitter; `Persistent=true` catches up a missed run after downtime; lingering keeps it running logged-out) | 1. fast-forward this checkout and grace-boss (`ExecStartPre … pull --ff-only`), so rubric edits merged on GitHub are used by the very next run · 2. `catalog_refresh.py` fast-forwards a sparse prism clone to `main`, runs `build_mvp.py`, and upserts the derived columns into postgres (operator columns — creds, docs, prod, pipeline — are never touched) · 3. `export_dashboard.py --push` rebuilds `src/data/mvp.json` from the database and commits **only if it changed** (`generatedAt` alone never commits) |
+| `grace-tracker.timer`, every 10 minutes | the PR tracker (`src/data/tracker.json`), same change-only commit |
+| any push to `main` | `.github/workflows/deploy.yml` builds and deploys to Netlify (secrets `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID`; never on `pull_request`) |
 
-The commit doubles as the repository activity that stops GitHub disabling the
-schedule after 60 days idle. prism is public, so the clone needs no credentials.
+So a connector change merged into prism `main` reaches the site within one
+catalog run plus a deploy. A vendor's answer is recorded in the rubric's
+`exceptions`; once merged here, the next run uses it. To refresh now, on the
+batch machine: `systemctl --user start grace-catalog.service`.
 
-The deploy uses two repo secrets, `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`,
-rather than a Netlify↔GitHub link — that avoids the one-time UI authorization
-and keeps the build on GitHub's runners. The workflow triggers on `schedule` and
-`workflow_dispatch` only, never `pull_request`, so a fork PR can never reach
-those secrets. If you would rather hold no token here, link the repo in the
-Netlify UI instead and delete the last three steps; `netlify.toml` already
-carries the build settings.
-
-To run it by hand: **Actions → Refresh MVP data from prism main → Run workflow**.
+[gb]: https://github.com/shuklatushar226/grace-boss
 
 ## Local development
 

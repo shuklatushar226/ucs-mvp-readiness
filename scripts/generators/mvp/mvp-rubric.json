@@ -1,121 +1,948 @@
 {
   "_comment": [
-    "MVP rubric \u2014 UCS ONLY, and only signals UCS source proves outright.",
-    "No signal here may read the separate hyperswitch repo: UCS and hyperswitch are",
-    "different codebases with different connector implementations.",
+    "MVP rubric \u2014 UCS ONLY. Every cell is read from hyperswitch-prism Rust source; no signal",
+    "may read the separate hyperswitch repo (build_mvp.py asserts it). hyperswitch was read to",
+    "learn what each field MEANS \u2014 which RPC and request fields it becomes \u2014 and that meaning",
+    "is recorded in each description, never used to score.",
     "",
-    "Every proven field below is decided by a compiler-enforced declaration:",
-    "  flow  \u2014 the three-way partition in extract_flows.partition(). ConnectorServiceTrait",
-    "          has no default methods, so each connector lands in exactly one of",
-    "          impl / not_implemented / not_supported per flow, and the buckets",
-    "          provably account for the whole fleet (asserted, not assumed).",
-    "  trait \u2014 an override of an IncomingWebhook default. The defaults are inert",
-    "          (Err(WebhooksNotImplemented), Ok(false)), so override-vs-default is decidable.",
-    "  code  \u2014 an exact source pattern, verified arm-by-arm.",
+    "THE 24 FIELDS, CLUBBED TO 19 COLUMNS. A merge is made only where two fields produce the",
+    "same prism request on the same code path, so no connector can support one without the other:",
+    "  guest = one-time (manual, and automatic): same Authorize; guest only drops customer.id.",
+    "  setup-mandate non-zero CIT manual = automatic: an Authorize with OFF_SESSION; no connector",
+    "    refuses manual capture specifically on a CIT, so manual is this column AND pay_manual.",
+    "  setup-mandate zero CIT manual = automatic: SetupRecurring at amount 0; 40 of 49",
+    "    implementations never read capture_method and nothing is captured at $0.",
+    "  wallet hyperswitch = merchant decryption: both reach prism as the same decrypted_data",
+    "    oneof; no field records who decrypted it.",
+    "The `checklist` below maps the original 24 lines back onto these columns.",
     "",
-    "THREE OUTCOMES, NOT TWO. not_implemented and not_supported are different facts:",
-    "the generating macro documents them as 'does not yet implement' vs 'does not",
-    "support at all', and they raise different runtime errors. Only the first is work.",
-    "not_supported is reported n/a and dropped from the denominator and from effort \u2014",
-    "charging a connector for a refund API its processor does not have would make the",
-    "backlog fiction.",
+    "PAYMENT METHODS. Each column lists the PMs it applies to (`pms`); elsewhere no cell is",
+    "stored and the column is hidden for that PM. perPm=false: the signal is PM-independent",
+    "(capture, void, refund, webhooks never branch on the wallet) and is copied to every PM.",
     "",
-    "TWO CONFIDENCE TIERS:",
-    "  proven      \u2014 a compiler-enforced declaration or a typed field read. Every cell",
-    "                is a fact. These alone determine met / gaps / effort / pct.",
-    "  best-effort \u2014 a real capability with no certain signal. Shown because the",
-    "                information is useful, EXCLUDED from scoring so it cannot",
-    "                contaminate a number presented as provable.",
+    "FIVE STATES (build_mvp.py maps the detectors' four raw values):",
+    "  met        implemented in prism",
+    "  gap        not built: not_implemented, a NotImplemented refusal, or a known trap",
+    "  connector  NEEDED CONNECTOR SUPPORT \u2014 the source neither implements nor refuses it, so",
+    "             nobody has recorded whether the processor can; ask the connector's support team",
+    "  na         the processor does not support it: not_supported, a NotSupported refusal",
+    "  (absent)   not applicable to this payment method",
+    "When a vendor answers, record it in `exceptions` (na if they cannot, gap if they can). An",
+    "exception is a reviewed fact and wins over the detector, as `supported`/`not_supported` did.",
     "",
-    "A COLUMN MUST MEASURE ITS OWN LABEL. Two did not, and both are fixed:",
-    "  RSync is RefundService.Get (refund STATUS), not refunding. Requiring it inside",
-    "  'Refunds' marked 9 connectors that refund fine as gaps, adyen among them.",
-    "  'Webhooks (payments + refunds)' never consulted process_refund_webhook and used",
-    "  mode 'any', so get_event_type alone \u2014 which only classifies an event \u2014 passed.",
+    "CONFIDENCE. proven = a compiler-enforced flow declaration or trait override; verified = an",
+    "arm-aware detector checked connector-by-connector against source on 2026-11-30, with its",
+    "`baseline` recorded so drift prints a warning; best-effort = shown, NOT scored.",
     "",
-    "STILL ABSENT (no honest signal at all):",
-    "  Order metadata update, Smart retry \u2014 no such capability exists in UCS.",
-    "  Decrypt-token / alternate-PSP      \u2014 proxy_authorize is a vault-alias proxy,",
-    "                                       a different thing.",
-    "  Relay Refund, Relay Capture        \u2014 UCS is stateless, so every refund is",
-    "                                       already relay-shaped; the columns",
-    "                                       duplicated Refund/Capture exactly.",
-    "  Payment methods                    \u2014 source parsing is unreliable (a naive pass",
-    "                                       classified stripe as not supporting Card)",
-    "                                       and the field probe measures whether a",
-    "                                       request can be BUILT, not accepted: four",
-    "                                       permissive builders falsely probe as",
-    "                                       supporting 103 payment methods.",
-    "  Inline 3DS                         \u2014 ~28 connectors run 3DS inside Authorize",
-    "                                       with no auth RPC. Their 3DS-artifact counts",
-    "                                       slide smoothly 1..19 with no cliff, so any",
-    "                                       cutoff is a knob, not a measurement."
+    "A COLUMN MUST MEASURE ITS OWN LABEL. Still true, and three detectors were replaced for it:",
+    "  `WalletData::ApplePay\\b` was 'Apple Pay \u2014 PSP decryption' and counted 40 connectors that",
+    "    merely MENTION Apple Pay, including refusal arms; 19 forward the encrypted token.",
+    "  auto_capture's 300-char window read the NEXT arm's refusal: xendit maps Automatic and",
+    "    refuses only Scheduled, and was scored a gap (13 such false gaps).",
+    "  ntid_mit matched NetworkMandateId anywhere: worldpay maps it in Authorize and refuses it",
+    "    in RepeatPayment. MIT columns now look only inside the RepeatPayment request path.",
+    "",
+    "OVERCAPTURE IS A PRISM CORE GAP: the Authorize proto has no overcapture field and",
+    "domain_types hardcodes enable_overcapture: None, so no connector can request it through",
+    "prism today. The column is shown (coreGap) and not scored until that is fixed.",
+    "",
+    "DROPPED (not in the field list): chargeback notify/evidence; Apple/Google Pay redirect (no",
+    "proto field reaches it) and third-party SDK (braintree and juspay only). Refund sync and the",
+    "refund webhook survive as the `refund` column's 'status obtainable' requirement."
   ],
-  "capabilities": [
+  "payment_methods": [
     {
-      "id": "cit",
-      "label": "CIT",
-      "description": "Customer-initiated payment.",
-      "signal": {
-        "type": "flow",
-        "flows": [
-          "Authorize"
-        ],
-        "mode": "any"
-      },
-      "weight": 2,
-      "confidence": "proven",
-      "short": "CIT"
+      "id": "card",
+      "label": "Card"
+    },
+    {
+      "id": "applepay",
+      "label": "Apple Pay"
+    },
+    {
+      "id": "googlepay",
+      "label": "Google Pay"
+    }
+  ],
+  "groups": [
+    {
+      "id": "payment",
+      "label": "Payment"
+    },
+    {
+      "id": "wallet",
+      "label": "Wallet token"
+    },
+    {
+      "id": "auth",
+      "label": "Authentication"
+    },
+    {
+      "id": "mandate",
+      "label": "Mandate setup (CIT)"
     },
     {
       "id": "mit",
-      "label": "MIT",
-      "description": "Merchant-initiated charge against a stored mandate.",
-      "signal": {
-        "type": "flow",
-        "flows": [
-          "RepeatPayment"
-        ],
-        "mode": "any"
-      },
-      "weight": 5,
-      "confidence": "proven",
-      "short": "MIT"
+      "label": "Recurring (MIT)"
     },
     {
-      "id": "manual_capture",
-      "label": "Manual capture",
-      "description": "Separate authorize then capture.",
+      "id": "post",
+      "label": "After authorization"
+    },
+    {
+      "id": "webhook",
+      "label": "Webhooks"
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "pay_auto",
+      "group": "payment",
+      "label": "One-time payment \u00b7 automatic capture",
+      "short": "One-time auto",
+      "description": "PaymentService.Authorize with capture_method AUTOMATIC. Guest and one-time are the same request \u2014 a guest payment only omits customer.id, and no Card/Apple Pay/Google Pay connector requires a customer for a one-time payment (the 25 that require one do so on CIT or APM arms). Card: Authorize built and a Card arm taken. Wallets: the token accepted in either form. Automatic is UCS's default, so only an explicit refusal counts against it.",
+      "covers": [
+        "GUEST PAYMENT AUTOMATIC CAPTURE (without customer)",
+        "ONE TIME PAYMENT AUTOMATIC CAPTURE"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": true,
       "signal": {
-        "type": "flow",
-        "flows": [
-          "Capture"
-        ],
-        "mode": "any"
+        "type": "all_of",
+        "of": [
+          {
+            "type": "pm_accept"
+          },
+          {
+            "type": "capture_mode",
+            "mode": "automatic"
+          }
+        ]
+      },
+      "weight": 2,
+      "confidence": "verified",
+      "baseline": {
+        "card": 91,
+        "applepay": 33,
+        "googlepay": 35
+      }
+    },
+    {
+      "id": "pay_manual",
+      "group": "payment",
+      "label": "One-time payment \u00b7 manual capture",
+      "short": "One-time manual",
+      "description": "Authorize with capture_method MANUAL, then PaymentService.Capture. Needs Capture built AND the authorize path to honour Manual (an is_auto_capture() branch or a Manual arm). Ten connectors build Capture but never read the flag, so every authorization goes out one way (payme hardcodes \"authorize\", juspay auto_capture:false) \u2014 scored a gap.",
+      "covers": [
+        "GUEST PAYMENT MANUAL CAPTURE (without customer)",
+        "ONE TIME PAYMENT MANUAL CAPTURE"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": true,
+      "signal": {
+        "type": "all_of",
+        "of": [
+          {
+            "type": "pm_accept"
+          },
+          {
+            "type": "flow",
+            "flows": [
+              "Capture"
+            ],
+            "mode": "any"
+          },
+          {
+            "type": "capture_mode",
+            "mode": "manual"
+          }
+        ]
       },
       "weight": 1,
-      "confidence": "proven",
-      "short": "Manual capture"
+      "confidence": "verified",
+      "baseline": {
+        "card": 74,
+        "applepay": 32,
+        "googlepay": 34
+      }
     },
     {
-      "id": "zero_auth",
-      "label": "$0 Auth",
-      "description": "Zero-amount authorization that stores a mandate.",
+      "id": "wallet_encrypted",
+      "group": "wallet",
+      "label": "Wallet \u00b7 connector decryption",
+      "short": "Connector decrypt",
+      "description": "The ENCRYPTED wallet token (AppleWallet.encrypted_data / Google Pay Encrypted) is forwarded for the processor to decrypt \u2014 HS ApplePayFlow::SkipDecryption, Google Pay PaymentGateway tokenization. Counts an accepting Encrypted arm, an encrypted-token getter, whole-token forwarding (bluesnap) or a Tokenize-first path (checkout's Authorize refuses the blob and its Tokenize flow takes it). Not counted: an Encrypted(_) arm that only reads metadata, or a refusal.",
+      "covers": [
+        "WALLET CONNECTOR DECRYPTION"
+      ],
+      "pms": [
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": true,
       "signal": {
-        "type": "flow",
-        "flows": [
-          "SetupMandate"
-        ],
-        "mode": "any"
+        "type": "wallet_token",
+        "kind": "encrypted"
+      },
+      "exceptions": {
+        "na": {
+          "applepay": [
+            "nexixpay"
+          ]
+        }
       },
       "weight": 3,
-      "confidence": "proven",
-      "short": "$0 Auth"
+      "confidence": "verified",
+      "baseline": {
+        "applepay": 19,
+        "googlepay": 23
+      }
+    },
+    {
+      "id": "wallet_decrypted",
+      "group": "wallet",
+      "label": "Wallet \u00b7 decrypted token (HS or merchant)",
+      "short": "Decrypted token",
+      "description": "The DECRYPTED token \u2014 DPAN + cryptogram + ECI \u2014 mapped into a network-token request. Hyperswitch decryption (ApplePayFlow::DecryptAtApplication, Google Pay internal keys) and merchant decryption (merchant sends ApplePayPaymentData::Decrypted / GpayTokenizationData::Decrypted, allowed by support_predecrypted_token) reach prism as the same decrypted_data oneof, so they are one column. HS-side quirk: Google Pay is only forwarded decrypted when the account sets support_predecrypted_token.",
+      "covers": [
+        "WALLET HYPERSWITCH DECRYPTION",
+        "WALLET MERCHANT DECRYPTION"
+      ],
+      "pms": [
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": true,
+      "signal": {
+        "type": "wallet_token",
+        "kind": "decrypted"
+      },
+      "exceptions": {
+        "na": {
+          "applepay": [
+            "nexixpay",
+            "novalnet"
+          ],
+          "googlepay": [
+            "nexixpay",
+            "noon",
+            "novalnet"
+          ]
+        }
+      },
+      "weight": 5,
+      "confidence": "verified",
+      "baseline": {
+        "applepay": 26,
+        "googlepay": 24
+      }
+    },
+    {
+      "id": "three_ds",
+      "group": "auth",
+      "label": "3DS",
+      "short": "3DS",
+      "description": "auth_type THREE_DS run by the connector: prism's Pre/Authenticate/PostAuthenticate flows with real 3DS protocol artifacts, OR 3DS inside Authorize (the ThreeDs flag mapped to the processor and a RedirectForm returned). Refused: is_three_ds() / auth_type == ThreeDs guarding an Err. Apple Pay is authenticated by its cryptogram (not applicable). Google Pay needs 3DS only for PAN_ONLY tokens \u2014 best-effort, from explicit routing or refusal.",
+      "covers": [
+        "3DS"
+      ],
+      "pms": [
+        "card",
+        "googlepay"
+      ],
+      "perPm": true,
+      "signal": {
+        "card": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "three_ds_card"
+            }
+          ]
+        },
+        "googlepay": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "constant",
+              "value": "unknown"
+            }
+          ]
+        }
+      },
+      "exceptions": {
+        "met": {
+          "card": [
+            "ecommpay",
+            "noon",
+            "novalnet",
+            "stripe"
+          ],
+          "googlepay": [
+            "nuvei",
+            "paysafe"
+          ]
+        },
+        "na": {
+          "card": [
+            "authorizedotnet"
+          ],
+          "googlepay": [
+            "paydotcom",
+            "shift4",
+            "worldpayraft"
+          ]
+        }
+      },
+      "weight": 5,
+      "confidence": {
+        "card": "verified",
+        "googlepay": "best-effort"
+      },
+      "baseline": {
+        "card": 34
+      }
+    },
+    {
+      "id": "external_three_ds",
+      "group": "auth",
+      "label": "External 3DS",
+      "short": "External 3DS",
+      "description": "A 3DS result authenticated elsewhere (an HS authentication connector, or the merchant's three_ds_data) arrives in Authorize.authentication_data; the connector must map its cavv / eci / ds-transaction id. Card only: wallet cryptograms are the authentication and HS external auth requires a card. Refused: authentication_data.is_some() guarding an Err (refusals inside wallet or network-token code do not count against cards).",
+      "covers": [
+        "EXTERNAL 3DS"
+      ],
+      "pms": [
+        "card"
+      ],
+      "perPm": true,
+      "signal": {
+        "type": "all_of",
+        "of": [
+          {
+            "type": "pm_accept"
+          },
+          {
+            "type": "external_three_ds_card"
+          }
+        ]
+      },
+      "exceptions": {
+        "na": {
+          "card": [
+            "citigate",
+            "netcetera",
+            "noon",
+            "novalnet",
+            "paynearme",
+            "saferpay"
+          ]
+        }
+      },
+      "weight": 8,
+      "confidence": "verified",
+      "baseline": {
+        "card": 29
+      }
+    },
+    {
+      "id": "cit_mandate",
+      "group": "mandate",
+      "label": "CIT + save card (amount > 0)",
+      "short": "CIT non-zero",
+      "description": "NOT SetupMandate: HS sends a normal Authorize with setup_future_usage OFF_SESSION + customer_acceptance. The connector must read it (is_customer_initiated_mandate_payment() / is_mandate_payment() / OffSession) AND return a mandate_reference or network_txn_id. Manual vs automatic capture is the same path \u2014 the manual variant is this column and pay_manual. Silent but the processor demonstrably stores credentials (SetupMandate or RepeatPayment built) \u2192 gap.",
+      "covers": [
+        "SETUPMANDATE-NON-ZERO CIT MANUAL CAPTURE",
+        "SETUPMANDATE-NON-ZERO CIT AUTOMATIC CAPTURE"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": true,
+      "signal": {
+        "type": "all_of",
+        "of": [
+          {
+            "type": "pm_accept"
+          },
+          {
+            "type": "cit_mandate"
+          }
+        ]
+      },
+      "exceptions": {
+        "gap": {
+          "applepay": [
+            "worldpay"
+          ],
+          "googlepay": [
+            "worldpay"
+          ]
+        }
+      },
+      "weight": 3,
+      "confidence": "verified",
+      "baseline": {
+        "card": 43,
+        "applepay": 26,
+        "googlepay": 27
+      }
+    },
+    {
+      "id": "zero_auth_mandate",
+      "group": "mandate",
+      "label": "$0 SetupMandate",
+      "short": "$0 mandate",
+      "description": "PaymentService.SetupRecurring \u2192 SetupMandate at amount 0 (v1 needs payment_type=setup_mandate). capture_method is sent but 40 of 49 implementations never read it and nothing is captured at $0, so manual and automatic are one column. Wallets need an explicit wallet arm in the SetupMandate request path (bankofamerica refuses them there with NotImplemented); checkout reaches it through the shared Authorize/SetupMandate tail.",
+      "covers": [
+        "SETUPMANDATE-ZERO CIT MANUAL CAPTURE",
+        "SETUPMANDATE-ZERO CIT AUTOMATIC CAPTURE"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": true,
+      "signal": {
+        "card": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "SetupMandate"
+              ],
+              "mode": "any"
+            }
+          ]
+        },
+        "applepay": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "SetupMandate"
+              ],
+              "mode": "any"
+            },
+            {
+              "type": "setup_mandate_pm"
+            }
+          ]
+        },
+        "googlepay": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "SetupMandate"
+              ],
+              "mode": "any"
+            },
+            {
+              "type": "setup_mandate_pm"
+            }
+          ]
+        }
+      },
+      "exceptions": {
+        "met": {
+          "applepay": [
+            "checkout"
+          ],
+          "googlepay": [
+            "checkout"
+          ]
+        }
+      },
+      "weight": 3,
+      "confidence": "verified",
+      "baseline": {
+        "card": 50,
+        "applepay": 15,
+        "googlepay": 16
+      }
+    },
+    {
+      "id": "repeat_cit",
+      "group": "mandate",
+      "label": "Repeat CIT \u00b7 stored-credential flag",
+      "short": "Repeat CIT",
+      "description": "A customer-present payment on a saved card: HS sends a plain Authorize with the vaulted card + CVC and is_stored_credential=true (it does NOT use RepeatPayment). The request is otherwise identical to a one-time payment, so the only connector-level difference is sending the stored-credential indicator \u2014 read by a handful of connectors. Card only: wallet cryptograms are single-use. Best-effort: ignoring the flag still charges the card.",
+      "covers": [
+        "REPEAT CIT (saved card)"
+      ],
+      "pms": [
+        "card"
+      ],
+      "perPm": true,
+      "signal": {
+        "type": "all_of",
+        "of": [
+          {
+            "type": "pm_accept"
+          },
+          {
+            "type": "reads_field",
+            "field": "is_stored_credential",
+            "silent": "no"
+          }
+        ]
+      },
+      "weight": 1,
+      "confidence": "best-effort"
+    },
+    {
+      "id": "mit_cmi",
+      "group": "mit",
+      "label": "MIT \u00b7 connector mandate id",
+      "short": "MIT mandate id",
+      "description": "RecurringPaymentService.Charge \u2192 RepeatPayment with MandateReferenceId::ConnectorMandateId (HS MandateId / PaymentMethodId / ProcessorPaymentToken). Looked for inside the RepeatPayment request path. Wallets additionally need that wallet's CIT (non-zero or $0) to have created the mandate. Trap: tsys binds the mandate reference to _cit_reference and drops it.",
+      "covers": [
+        "RECURRING-CONNECTOR-MANDATE-ID"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": true,
+      "signal": {
+        "card": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "RepeatPayment"
+              ],
+              "mode": "any"
+            },
+            {
+              "type": "repeat_arm",
+              "mandate": "cmi"
+            }
+          ]
+        },
+        "applepay": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "RepeatPayment"
+              ],
+              "mode": "any"
+            },
+            {
+              "type": "repeat_arm",
+              "mandate": "cmi"
+            },
+            {
+              "type": "any_of",
+              "of": [
+                {
+                  "type": "cap",
+                  "id": "cit_mandate"
+                },
+                {
+                  "type": "cap",
+                  "id": "zero_auth_mandate"
+                }
+              ]
+            }
+          ]
+        },
+        "googlepay": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "RepeatPayment"
+              ],
+              "mode": "any"
+            },
+            {
+              "type": "repeat_arm",
+              "mandate": "cmi"
+            },
+            {
+              "type": "any_of",
+              "of": [
+                {
+                  "type": "cap",
+                  "id": "cit_mandate"
+                },
+                {
+                  "type": "cap",
+                  "id": "zero_auth_mandate"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "exceptions": {
+        "gap": {
+          "*": [
+            "tsys"
+          ]
+        }
+      },
+      "weight": 5,
+      "confidence": "verified",
+      "baseline": {
+        "card": 51,
+        "applepay": 26,
+        "googlepay": 29
+      }
+    },
+    {
+      "id": "mit_nti",
+      "group": "mit",
+      "label": "MIT \u00b7 network transaction id",
+      "short": "MIT NTI",
+      "description": "Charge with MandateReferenceId::NetworkMandateId. Card: paired with CardDetailsForNetworkTransactionId (HS NetworkTransactionIdAndCardDetails). Wallets: paired with DecryptedWalletTokenDetailsForNetworkTransactionId (HS NetworkTransactionIdAndDecryptedWalletTokenDetails) \u2014 the wallet's DPAN already is the network token, so this is also 'network-token NTI' for wallets, and needs the decrypted-token column. Looked for inside RepeatPayment only: worldpay maps NTI in Authorize and refuses it there. The NTI arm handled without the payment-method arm HS pairs with it (shift4, tsys) is a gap.",
+      "covers": [
+        "RECURRING-NETWORK-TRANSACTION-ID"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": true,
+      "signal": {
+        "card": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "RepeatPayment"
+              ],
+              "mode": "any"
+            },
+            {
+              "type": "repeat_arm",
+              "mandate": "nti",
+              "pm_variant": "card_nti"
+            }
+          ]
+        },
+        "applepay": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "cap",
+              "id": "wallet_decrypted"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "RepeatPayment"
+              ],
+              "mode": "any"
+            },
+            {
+              "type": "repeat_arm",
+              "mandate": "nti",
+              "pm_variant": "wallet_nti"
+            }
+          ]
+        },
+        "googlepay": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "cap",
+              "id": "wallet_decrypted"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "RepeatPayment"
+              ],
+              "mode": "any"
+            },
+            {
+              "type": "repeat_arm",
+              "mandate": "nti",
+              "pm_variant": "wallet_nti"
+            }
+          ]
+        }
+      },
+      "exceptions": {
+        "na": {
+          "card": [
+            "nexixpay",
+            "noon"
+          ]
+        }
+      },
+      "weight": 3,
+      "confidence": "verified",
+      "baseline": {
+        "card": 16,
+        "applepay": 3,
+        "googlepay": 3
+      }
+    },
+    {
+      "id": "mit_nt_nti",
+      "group": "mit",
+      "label": "MIT \u00b7 network token + NTI",
+      "short": "MIT token+NTI",
+      "description": "Charge with MandateReferenceId::NetworkTokenWithNTI and PaymentMethodData::NetworkToken (HS NetworkTransactionIdAndNetworkTokenDetails, or a stored network token). Card only \u2014 HS never sends this for wallets (their NTI MIT is the column before). Trap: stripe's arm calls a builder that rejects NetworkToken.",
+      "covers": [
+        "RECURRING-NETWORK-TOKEN-NTI"
+      ],
+      "pms": [
+        "card"
+      ],
+      "perPm": true,
+      "signal": {
+        "type": "all_of",
+        "of": [
+          {
+            "type": "pm_accept"
+          },
+          {
+            "type": "flow",
+            "flows": [
+              "RepeatPayment"
+            ],
+            "mode": "any"
+          },
+          {
+            "type": "repeat_arm",
+            "mandate": "nt_nti",
+            "pm_variant": "network_token"
+          }
+        ]
+      },
+      "weight": 3,
+      "confidence": "verified",
+      "baseline": {
+        "card": 8
+      }
+    },
+    {
+      "id": "partial_capture",
+      "group": "post",
+      "label": "Partial capture",
+      "short": "Partial capture",
+      "description": "PaymentService.Capture with an amount below the authorized one: the capture body must be built from capture_money (83 of 87 do). payload, placetopay and trustpayments never send it (gap). forte refuses anything but a full capture and citigate's capture API has no amount field (processor limitations). Multiple partial captures (ManualMultiple) are a stricter, separate capability, not scored here.",
+      "covers": [
+        "PARTIAL CAPTURE"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": false,
+      "signal": {
+        "type": "all_of",
+        "of": [
+          {
+            "type": "flow",
+            "flows": [
+              "Capture"
+            ],
+            "mode": "any"
+          },
+          {
+            "type": "reads_in_flow",
+            "flow": "Capture",
+            "field": "\\bcapture_money\\b"
+          }
+        ]
+      },
+      "exceptions": {
+        "na": {
+          "*": [
+            "citigate",
+            "forte"
+          ]
+        }
+      },
+      "weight": 1,
+      "confidence": "verified",
+      "baseline": {
+        "card": 82,
+        "applepay": 82,
+        "googlepay": 82
+      }
+    },
+    {
+      "id": "incremental_auth",
+      "group": "post",
+      "label": "Incremental authorization",
+      "short": "Incremental auth",
+      "description": "PaymentService.IncrementalAuthorization (HS /payments/{id}/incremental_authorization: new total above the current amount, while RequiresCapture). HS also sends request_incremental_authorization on the original Authorize; a few connectors forward it, and stripe does so only for cards, so its wallet cells are gaps.",
+      "covers": [
+        "INCREMENTAL AUTH"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": true,
+      "signal": {
+        "card": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "IncrementalAuthorization"
+              ],
+              "mode": "any"
+            }
+          ]
+        },
+        "applepay": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "IncrementalAuthorization"
+              ],
+              "mode": "any"
+            }
+          ]
+        },
+        "googlepay": {
+          "type": "all_of",
+          "of": [
+            {
+              "type": "pm_accept"
+            },
+            {
+              "type": "flow",
+              "flows": [
+                "IncrementalAuthorization"
+              ],
+              "mode": "any"
+            }
+          ]
+        }
+      },
+      "exceptions": {
+        "gap": {
+          "applepay": [
+            "stripe"
+          ],
+          "googlepay": [
+            "stripe"
+          ]
+        }
+      },
+      "weight": 3,
+      "confidence": "proven"
+    },
+    {
+      "id": "overcapture",
+      "group": "post",
+      "label": "Overcapture",
+      "short": "Overcapture",
+      "description": "Capturing MORE than was authorized. HS: enable_overcapture on a manual-capture payment, then is_overcapture_enabled on Capture/PSync. Blocked in prism core: the Authorize proto has no overcapture field and domain_types hardcodes enable_overcapture: None, so no connector can request it through prism today. Cells default to 'ask the connector's support team'; stripe supports it (its handling is in the connector, unreachable).",
+      "covers": [
+        "OVERCAPTURE"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": false,
+      "signal": {
+        "type": "constant",
+        "value": "unknown"
+      },
+      "exceptions": {
+        "gap": {
+          "*": [
+            "stripe"
+          ]
+        }
+      },
+      "weight": 2,
+      "confidence": "best-effort",
+      "coreGap": "prism's Authorize proto has no overcapture request field (domain_types hardcodes enable_overcapture: None)"
     },
     {
       "id": "void",
-      "label": "Void",
-      "description": "Cancel an authorized payment.",
+      "group": "post",
+      "label": "Full void",
+      "short": "Void",
+      "description": "PaymentService.Void \u2014 cancel an authorization before capture (HS /payments/{id}/cancel; the amount sent is amount_capturable). There is no separate partial-void concept: releasing the rest after a partial capture is the same call.",
+      "covers": [
+        "FULL VOID"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": false,
       "signal": {
         "type": "flow",
         "flows": [
@@ -124,61 +951,109 @@
         "mode": "any"
       },
       "weight": 1,
-      "confidence": "proven",
-      "short": "Void"
+      "confidence": "proven"
     },
     {
-      "id": "refunds",
-      "label": "Refunds, partial refunds",
-      "description": "Refund execution, full or partial. Deliberately does NOT require RSync: that flow is RefundService.Get ('retrieve refund status from the payment processor'), a separate capability scored in its own column. Adyen, for one, refunds fine and receives the outcome by webhook instead of polling.",
+      "id": "reversal",
+      "group": "post",
+      "label": "Reversal (void after capture)",
+      "short": "Reversal",
+      "description": "PaymentService.Reverse \u2192 the VoidPC flow: voiding a CAPTURE before it settles (HS /payments/{id}/cancel_post_capture, from Succeeded or PartiallyCaptured). Not a refund and not a plain void \u2014 and the word 'reversal' is ambiguous upstream (cybersource's plain Void calls /reversals), so the column follows the flow, not the word.",
+      "covers": [
+        "REVERSAL"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": false,
       "signal": {
         "type": "flow",
         "flows": [
-          "Refund"
+          "VoidPC"
         ],
         "mode": "any"
       },
       "weight": 2,
-      "confidence": "proven",
-      "short": "Refunds"
+      "confidence": "proven"
     },
     {
-      "id": "refund_sync",
-      "label": "Refund sync",
-      "description": "Poll refund status from the processor (RefundService.Get). Independent of refunding: a connector whose processor pushes refund outcomes by webhook does not need it.",
+      "id": "refund",
+      "group": "post",
+      "label": "Refund (full + partial)",
+      "short": "Refund",
+      "description": "PaymentService.Refund built from refund_money (partial refunds), AND a way to learn the outcome: RefundService.Get (RSync) or a refund webhook \u2014 adyen has no RSync and relies on the webhook. placetopay refuses partial refunds (processor limitation).",
+      "covers": [
+        "REFUND"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": false,
       "signal": {
-        "type": "flow",
-        "flows": [
-          "RSync"
-        ],
-        "mode": "any"
-      },
-      "weight": 1,
-      "confidence": "proven",
-      "short": "Refund sync"
-    },
-    {
-      "id": "external_three_ds",
-      "label": "External 3DS",
-      "description": "Connector accepts a 3DS result authenticated ELSEWHERE: it reads the typed AuthenticationData (eci / cavv / ds_transaction_id) off the request instead of running the challenge itself. A typed field read, so exact.",
-      "signal": {
-        "type": "external_three_ds",
-        "not_supported": [
-          "citigate",
-          "noon",
-          "novalnet",
-          "paynearme",
-          "saferpay"
+        "type": "all_of",
+        "of": [
+          {
+            "type": "flow",
+            "flows": [
+              "Refund"
+            ],
+            "mode": "any"
+          },
+          {
+            "type": "reads_in_flow",
+            "flow": "Refund",
+            "field": "\\brefund_money\\b"
+          },
+          {
+            "type": "any_of",
+            "of": [
+              {
+                "type": "flow",
+                "flows": [
+                  "RSync"
+                ],
+                "mode": "any"
+              },
+              {
+                "type": "trait",
+                "methods": [
+                  "process_refund_webhook"
+                ],
+                "mode": "any"
+              }
+            ]
+          }
         ]
       },
-      "weight": 8,
-      "confidence": "proven",
-      "short": "Ext 3DS"
+      "exceptions": {
+        "na": {
+          "*": [
+            "placetopay"
+          ]
+        }
+      },
+      "weight": 2,
+      "confidence": "proven"
     },
     {
-      "id": "webhooks_payment",
+      "id": "webhook",
+      "group": "webhook",
       "label": "Payment webhooks",
-      "description": "Handles incoming payment webhooks: overrides BOTH get_event_type and process_payment_webhook with real bodies. mode is 'all' on purpose \u2014 get_event_type only classifies an event, so on its own it processes nothing.",
+      "short": "Webhooks",
+      "description": "EventService.ParseEvent/HandleEvent \u2192 an IncomingWebhook impl that classifies the event (get_event_type) and processes payment updates (process_payment_webhook) with real bodies \u2014 the trait defaults are inert. Refund webhooks count toward the refund column; dispute webhooks are out of scope.",
+      "covers": [
+        "WEBHOOK"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": false,
       "signal": {
         "type": "trait",
         "methods": [
@@ -188,219 +1063,164 @@
         "mode": "all"
       },
       "weight": 2,
-      "confidence": "proven",
-      "short": "Pay webhooks"
+      "confidence": "proven"
+    }
+  ],
+  "checklist": [
+    {
+      "label": "GUEST PAYMENT MANUAL CAPTURE (without customer)",
+      "all_of": [
+        "pay_manual"
+      ]
     },
     {
-      "id": "webhooks_refund",
-      "label": "Refund webhooks",
-      "description": "Overrides process_refund_webhook with a real body. The trait carries an inert default (Err(WebhooksNotImplemented)), so override-vs-default is decidable.",
-      "signal": {
-        "type": "trait",
-        "methods": [
-          "process_refund_webhook"
+      "label": "GUEST PAYMENT AUTOMATIC CAPTURE (without customer)",
+      "all_of": [
+        "pay_auto"
+      ]
+    },
+    {
+      "label": "ONE TIME PAYMENT MANUAL CAPTURE",
+      "all_of": [
+        "pay_manual"
+      ]
+    },
+    {
+      "label": "ONE TIME PAYMENT AUTOMATIC CAPTURE",
+      "all_of": [
+        "pay_auto"
+      ]
+    },
+    {
+      "label": "SETUPMANDATE-NON-ZERO CIT MANUAL CAPTURE",
+      "all_of": [
+        "cit_mandate",
+        "pay_manual"
+      ]
+    },
+    {
+      "label": "SETUPMANDATE-ZERO CIT MANUAL CAPTURE",
+      "all_of": [
+        "zero_auth_mandate",
+        "pay_manual"
+      ]
+    },
+    {
+      "label": "SETUPMANDATE-NON-ZERO CIT AUTOMATIC CAPTURE",
+      "all_of": [
+        "cit_mandate",
+        "pay_auto"
+      ]
+    },
+    {
+      "label": "SETUPMANDATE-ZERO CIT AUTOMATIC CAPTURE",
+      "all_of": [
+        "zero_auth_mandate"
+      ]
+    },
+    {
+      "label": "REPEAT CIT (saved card)",
+      "all_of": [
+        "repeat_cit"
+      ]
+    },
+    {
+      "label": "RECURRING-CONNECTOR-MANDATE-ID",
+      "all_of": [
+        "mit_cmi"
+      ]
+    },
+    {
+      "label": "RECURRING-NETWORK-TRANSACTION-ID",
+      "all_of": [
+        "mit_nti"
+      ]
+    },
+    {
+      "label": "RECURRING-NETWORK-TOKEN-NTI",
+      "all_of": {
+        "card": [
+          "mit_nt_nti"
         ],
-        "mode": "any"
-      },
-      "weight": 1,
-      "confidence": "proven",
-      "short": "Refund webhooks"
-    },
-    {
-      "id": "ntid_mit",
-      "label": "NTID support for MIT",
-      "description": "Consumes a network transaction id to authorize a merchant-initiated transaction.",
-      "signal": {
-        "type": "code",
-        "pattern": "MandateReferenceId::NetworkMandateId\\([a-z]|get_network_mandate_id\\(\\)",
-        "close_unknown": true,
-        "not_supported": [
-          "nexixpay",
-          "noon"
-        ]
-      },
-      "weight": 3,
-      "confidence": "proven",
-      "short": "NTID MIT"
-    },
-    {
-      "id": "chargeback_notify",
-      "label": "Chargeback notification",
-      "description": "Overrides process_dispute_webhook to surface disputes.",
-      "signal": {
-        "type": "trait",
-        "methods": [
-          "process_dispute_webhook"
+        "applepay": [
+          "mit_nti"
         ],
-        "mode": "any",
-        "not_supported": [
-          "authorizedotnet",
-          "cybersource",
-          "nexixpay",
-          "noon"
-        ]
-      },
-      "weight": 5,
-      "confidence": "proven",
-      "short": "CB notify"
-    },
-    {
-      "id": "chargeback_evidence",
-      "label": "Chargeback proof submission",
-      "description": "Submits dispute evidence to the processor.",
-      "signal": {
-        "type": "flow",
-        "flows": [
-          "SubmitEvidence"
-        ],
-        "mode": "any"
-      },
-      "weight": 5,
-      "confidence": "proven",
-      "short": "CB evidence"
-    },
-    {
-      "id": "three_ds",
-      "label": "3DS (native)",
-      "description": "Connector PERFORMS the authentication itself: it implements a PreAuthenticate / Authenticate / PostAuthenticate RPC AND carries real 3DS protocol artifacts. The second condition is required because those RPCs are a generic pre/post-processing channel \u2014 flywire, grabpay, globalpay and kount use them for hosted checkout, charge-init, Confirm Transaction and risk, scoring 0-1 artifacts against 38-370 for every genuine 3DS connector. A connector that folds 3DS into Authorize with no RPC is NOT detectable this way \u2014 artifact counts across that group have no cliff, so any cutoff would be a knob rather than a measurement. Such a connector is still performing the authentication, so it is listed in `supported` once verified by hand against both its UCS source and the processor API docs. stripe is verified: it requests the challenge with payment_method_options[card][request_three_d_secure], answers requires_action with next_action.redirect_to_url, and reads the outcome from the intent.",
-      "signal": {
-        "type": "native_three_ds",
-        "supported": [
-          "ecommpay",
-          "noon",
-          "novalnet",
-          "stripe"
-        ],
-        "not_supported": [
-          "authorizedotnet"
-        ]
-      },
-      "weight": 5,
-      "confidence": "proven",
-      "short": "3DS native"
-    },
-    {
-      "id": "auto_capture",
-      "label": "Auto capture",
-      "description": "Authorize-and-capture in one call. UCS defaults CaptureMethod to Automatic, so this is the ABSENCE of an explicit refusal rather than a positive confirmation \u2014 read a high count as 'not refused', not as 'verified'.",
-      "signal": {
-        "type": "code_unless",
-        "reject": "CaptureMethod::Automatic[\\s\\S]{0,300}?(?:capture_method_not_supported|NotSupported|NotImplemented)",
-        "accept": "CaptureMethod::Automatic\\)[\\s\\S]{0,200}?TransactionType::AuthCaptureTransaction"
-      },
-      "weight": 1,
-      "confidence": "best-effort",
-      "short": "Auto capture"
-    },
-    {
-      "id": "applepay_psp",
-      "label": "Apple Pay \u2014 PSP decryption",
-      "short": "APay PSP",
-      "description": "The connector forwards the encrypted Apple Pay token and the processor decrypts it. Detected from WalletData::ApplePay, excluding the redirect and third-party-SDK variants.",
-      "weight": 3,
-      "confidence": "best-effort",
-      "signal": {
-        "type": "code",
-        "pattern": "WalletData(?:PaymentMethod)?::ApplePay\\b",
-        "not_supported": [
-          "nexixpay"
+        "googlepay": [
+          "mit_nti"
         ]
       }
     },
     {
-      "id": "applepay_hs",
-      "label": "Apple Pay \u2014 HS decryption",
-      "short": "APay HS",
-      "description": "The connector consumes an Apple Pay token already decrypted by HyperSwitch/UCS and sends the DPAN and cryptogram onward. This is the pre-decrypted flow: wire field apple_pay_sdk, oneof branch payment_data.decrypted_data. Detected from the domain variant ApplePayPaymentData::Decrypted and from the connector-local Decrypt*/Predecrypt* type names, since connectors spell it both ways. A connector that matches the variant only to refuse it is rejected, not counted.",
-      "weight": 5,
-      "confidence": "best-effort",
-      "signal": {
-        "type": "code",
-        "pattern": "ApplePay(Decrypt|Predecrypt)|ApplePayPaymentData::Decrypted",
-        "reject": "ApplePayPaymentData::Decrypted\\(_\\)\\s*=>\\s*(Err|\\w*not_supported)",
-        "not_supported": [
-          "nexixpay",
-          "novalnet"
-        ]
-      }
+      "label": "WEBHOOK",
+      "all_of": [
+        "webhook"
+      ]
     },
     {
-      "id": "applepay_redirect",
-      "label": "Apple Pay \u2014 redirect",
-      "short": "APay redir",
-      "description": "The connector hosts the Apple Pay sheet on its own page and UCS returns only a redirect. ApplePayRedirectData is an empty struct \u2014 there is no token, because the merchant holds no Apple Pay credentials on this path, so the Authorize response is a redirect rather than a charge. Detected from WalletData::ApplePayRedirect.",
-      "weight": 2,
-      "confidence": "best-effort",
-      "signal": {
-        "type": "code",
-        "pattern": "WalletData(?:PaymentMethod)?::ApplePayRedirect\\b"
-      }
+      "label": "REFUND",
+      "all_of": [
+        "refund"
+      ]
     },
     {
-      "id": "applepay_sdk",
-      "label": "Apple Pay \u2014 third-party SDK",
-      "short": "APay SDK",
-      "description": "The processor's own mobile SDK runs the wallet flow in-app and hands back an opaque session reference; ApplePayThirdPartySdkData carries a single optional token and the connector never sees card data. Detected from WalletData::ApplePayThirdPartySdk.",
-      "weight": 3,
-      "confidence": "best-effort",
-      "signal": {
-        "type": "code",
-        "pattern": "WalletData(?:PaymentMethod)?::ApplePayThirdPartySdk\\b"
-      }
+      "label": "REVERSAL",
+      "all_of": [
+        "reversal"
+      ]
     },
     {
-      "id": "googlepay_psp",
-      "label": "Google Pay \u2014 PSP decryption",
-      "short": "GPay PSP",
-      "description": "The connector forwards the encrypted Google Pay token and the processor decrypts it. Detected from WalletData::GooglePay, excluding the redirect and third-party-SDK variants.",
-      "weight": 3,
-      "confidence": "best-effort",
-      "signal": {
-        "type": "code",
-        "pattern": "WalletData(?:PaymentMethod)?::GooglePay\\b"
-      }
+      "label": "FULL VOID",
+      "all_of": [
+        "void"
+      ]
     },
     {
-      "id": "googlepay_hs",
-      "label": "Google Pay \u2014 HS decryption",
-      "short": "GPay HS",
-      "description": "The connector consumes a Google Pay token already decrypted by HyperSwitch/UCS. This is the pre-decrypted flow: wire field google_pay_sdk, oneof branch tokenization_data.decrypted_data. Detected from the domain variant GpayTokenizationData::Decrypted and from the connector-local Decrypt*/Predecrypt* type names, since connectors spell it both ways. A connector that matches the variant only to refuse it is rejected, not counted.",
-      "weight": 5,
-      "confidence": "best-effort",
-      "signal": {
-        "type": "code",
-        "pattern": "GooglePay(Decrypt|Predecrypt)|GPay[Pp]redecrypt|GpayTokenizationData::Decrypted",
-        "reject": "GpayTokenizationData::Decrypted\\(_\\)\\s*=>\\s*(Err|\\w*not_supported)",
-        "not_supported": [
-          "nexixpay",
-          "noon",
-          "novalnet"
-        ]
-      }
+      "label": "INCREMENTAL AUTH",
+      "all_of": [
+        "incremental_auth"
+      ]
     },
     {
-      "id": "googlepay_redirect",
-      "label": "Google Pay \u2014 redirect",
-      "short": "GPay redir",
-      "description": "The connector hosts the Google Pay sheet on its own page and UCS returns only a redirect. GooglePayRedirectData is an empty struct \u2014 there is no token, so the Authorize response is a redirect rather than a charge. Detected from WalletData::GooglePayRedirect.",
-      "weight": 2,
-      "confidence": "best-effort",
-      "signal": {
-        "type": "code",
-        "pattern": "WalletData(?:PaymentMethod)?::GooglePayRedirect\\b"
-      }
+      "label": "PARTIAL CAPTURE",
+      "all_of": [
+        "partial_capture"
+      ]
     },
     {
-      "id": "googlepay_sdk",
-      "label": "Google Pay \u2014 third-party SDK",
-      "short": "GPay SDK",
-      "description": "The processor's own mobile SDK runs the wallet flow in-app and hands back an opaque session reference; GooglePayThirdPartySdkData carries a single optional token and the connector never sees card data. Detected from WalletData::GooglePayThirdPartySdk.",
-      "weight": 3,
-      "confidence": "best-effort",
-      "signal": {
-        "type": "code",
-        "pattern": "WalletData(?:PaymentMethod)?::GooglePayThirdPartySdk\\b"
-      }
+      "label": "OVERCAPTURE",
+      "all_of": [
+        "overcapture"
+      ]
+    },
+    {
+      "label": "EXTERNAL 3DS",
+      "all_of": [
+        "external_three_ds"
+      ]
+    },
+    {
+      "label": "3DS",
+      "all_of": [
+        "three_ds"
+      ]
+    },
+    {
+      "label": "WALLET CONNECTOR DECRYPTION",
+      "all_of": [
+        "wallet_encrypted"
+      ]
+    },
+    {
+      "label": "WALLET HYPERSWITCH DECRYPTION",
+      "all_of": [
+        "wallet_decrypted"
+      ]
+    },
+    {
+      "label": "WALLET MERCHANT DECRYPTION",
+      "all_of": [
+        "wallet_decrypted"
+      ]
     }
   ]
 }

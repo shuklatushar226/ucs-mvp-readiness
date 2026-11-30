@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Build mvp.json — UCS-only, source-derived connector readiness.
+"""Build mvp.json — UCS-only, source-derived connector readiness, per payment method.
 
-Scoring comes exclusively from UCS Rust source and the gRPC proto. The field
-probe is carried as a clearly-labelled secondary signal ("request buildable")
-and never scores anything: it disagrees with source on ~130 cells and four
-connectors with permissive transformers falsely report 103 payment methods.
+Scoring comes exclusively from UCS Rust source. The field probe is carried as a
+clearly-labelled secondary signal ("request buildable") and never scores
+anything: it disagrees with source on ~130 cells and four connectors with
+permissive transformers falsely report 103 payment methods.
+
+Every capability is evaluated for each payment method it applies to (Card,
+Apple Pay, Google Pay), so a cell is cells[capability][payment_method].
 
     python3 scripts/generators/mvp/build_mvp.py
+    python3 scripts/generators/mvp/build_mvp.py --baselines   # print current counts
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ import json
 import re
 from pathlib import Path
 
+import detectors as D
 import extract_flows as EF
 import sources as S
 
@@ -30,53 +35,224 @@ DEFAULT_OUT = DASHBOARD_ROOT / "src/data/mvp.json"
 RUBRIC = Path(__file__).resolve().parent / "mvp-rubric.json"
 PROBE = REPO_ROOT / "data" / "field_probe"
 
-MET, GAP, UNKNOWN, ALIAS, NA = "met", "gap", "unknown", "alias", "na"
-_STATE = {S.YES: MET, S.NO: GAP, S.UNKNOWN: UNKNOWN, S.NA: NA}
+# Cell states. `connector` is "needed connector support": the source neither
+# implements nor refuses the capability, so whether the processor can do it is
+# unknown and has to be asked of the connector's support team.
+MET, GAP, NA, CONNECTOR = "met", "gap", "na", "connector"
+_STATE = {S.YES: MET, S.NO: GAP, S.NA: NA, S.UNKNOWN: CONNECTOR}
+_RAW = {v: k for k, v in _STATE.items()}
+DEFAULT_PMS = ["card", "applepay", "googlepay"]
+# A payment method is "accepted" when this capability is met for it; scoring of
+# the method's other cells is gated on it (see score()).
+ACCEPT_CAP = "pay_auto"
 
 
-def evaluate(cap: dict, flows: dict, buckets: dict) -> dict:
-    """{connector: cell state} for one rubric capability."""
-    sig = cap["signal"]
+class Ctx:
+    """Shared, memoised state for one evaluation of the rubric."""
+
+    def __init__(self, rubric: dict, flows: dict, buckets: dict):
+        self.flows, self.buckets = flows, buckets
+        self.caps = {c["id"]: c for c in rubric["capabilities"]}
+        self.connectors = S.connector_set()
+        self.memo: dict = {}
+        self.cap_raw: dict = {}
+        self.busy: set = set()
+
+    def once(self, key, fn):
+        if key not in self.memo:
+            self.memo[key] = fn()
+        return self.memo[key]
+
+
+def _per_connector(ctx: Ctx, combine, parts):
+    return {c: combine(*[p.get(c, S.UNKNOWN) for p in parts]) for c in ctx.connectors}
+
+
+def eval_sig(ctx: Ctx, sig: dict, pm: str | None) -> dict:
+    """{connector: raw} for one signal, for one payment method (None = PM-independent)."""
     kind = sig["type"]
+    key = (json.dumps(sig, sort_keys=True), pm)
+    if key in ctx.memo:
+        return ctx.memo[key]
 
     if kind == "flow":
-        raw = S.flows_signal(flows, sig["flows"], sig.get("mode", "any"), buckets)
+        raw = S.flows_signal(ctx.flows, sig["flows"], sig.get("mode", "any"), ctx.buckets)
     elif kind == "trait":
-        per = [S.trait_override(m) for m in sig["methods"]]
+        per = [ctx.once(("trait", m), lambda m=m: S.trait_override(m)) for m in sig["methods"]]
         mode = sig.get("mode", "any")
         raw = {}
-        for c in S.connector_set():
+        for c in ctx.connectors:
             hits = [p[c] == S.YES for p in per]
             raw[c] = S.YES if (all(hits) if mode == "all" else any(hits)) else S.NO
+    elif kind in ("all_of", "any_of"):
+        parts = [eval_sig(ctx, s, pm) for s in sig["of"]]
+        raw = _per_connector(ctx, D.all_of if kind == "all_of" else D.any_of, parts)
+    elif kind == "cap":
+        raw = eval_cap(ctx, sig["id"]).get(pm) or {c: S.UNKNOWN for c in ctx.connectors}
+    elif kind == "pm_accept":
+        if pm in (None, "card"):
+            raw = _per_connector(ctx, D.all_of, [
+                eval_sig(ctx, {"type": "flow", "flows": ["Authorize"]}, None),
+                ctx.once("card_accept", D.card_accept)])
+        else:
+            parts = [eval_cap(ctx, cid).get(pm) if cid in ctx.caps
+                     else ctx.once(("wallet", pm, kind_), lambda k=kind_: D.wallet_token(pm, k))
+                     for cid, kind_ in (("wallet_encrypted", "encrypted"), ("wallet_decrypted", "decrypted"))]
+            raw = _per_connector(ctx, D.any_of, parts)
+    elif kind == "capture_mode":
+        raw = ctx.once(("capture", sig["mode"]), lambda: D.capture_mode(sig["mode"]))
+    elif kind == "wallet_token":
+        raw = ctx.once(("wallet", pm, sig["kind"]), lambda: D.wallet_token(pm, sig["kind"]))
+    elif kind == "cit_mandate":
+        raw = ctx.once("cit", lambda: D.cit_mandate(ctx.flows))
+    elif kind == "setup_mandate_pm":
+        raw = ctx.once(("setup_pm", pm), lambda: D.setup_mandate_wallet(pm))
+    elif kind == "repeat_arm":
+        pv = sig.get("pm_variant")
+        raw = ctx.once(("repeat", sig["mandate"], pv), lambda: D.repeat_payment_arm(sig["mandate"], pv))
+    elif kind == "reads_in_flow":
+        raw = ctx.once(("reads_in", sig["flow"], sig["field"]),
+                       lambda: D.reads_in_flow(sig["flow"], sig["field"]))
+    elif kind == "reads_field":
+        base = ctx.once(("reads", sig["field"], sig.get("flow")),
+                        lambda: D.reads_field(sig["field"], sig.get("flow")))
+        silent = _RAW.get(sig.get("silent"), {"no": S.NO, "unknown": S.UNKNOWN}.get(sig.get("silent"), S.UNKNOWN))
+        raw = {c: (v if v == S.YES else silent) for c, v in base.items()}
+    elif kind == "three_ds_card":
+        raw = ctx.once("3ds_card", lambda: D.three_ds_card(ctx.flows))
+    elif kind == "external_three_ds_card":
+        raw = ctx.once("ext3ds", D.external_three_ds_card)
+    elif kind == "constant":
+        raw = {c: _RAW.get(sig["value"], sig["value"]) for c in ctx.connectors}
+    # --- pre-PM signal types, kept so an older rubric still evaluates ----------
     elif kind == "code":
         raw = S.code_signal(sig["pattern"], sig.get("reject"))
         if sig.get("close_unknown"):
-            # A non-match is a provable NO here: the capability is structurally
-            # impossible without a precondition the flow matrix already settles.
             raw = {c: (S.NO if v == S.UNKNOWN else v) for c, v in raw.items()}
     elif kind == "code_unless":
         raw = S.code_unless(sig["reject"], sig.get("accept"))
     elif kind == "field_populated":
         raw = S.field_populated(sig["field"])
     elif kind == "native_three_ds":
-        raw = S.native_three_ds(flows)
+        raw = S.native_three_ds(ctx.flows)
     elif kind == "external_three_ds":
         raw = S.external_three_ds()
-    elif kind == "alias":
-        return {c: ALIAS for c in S.connector_set()}
     else:
-        raise ValueError(f"unknown signal type {kind!r} for {cap['id']!r}")
+        raise ValueError(f"unknown signal type {kind!r}")
 
-    # Explicitly verified exceptions supplement best-effort source detectors;
-    # processor limitations survive every source refresh as N/A.
-    for connector in sig.get("supported", ()):
-        if connector in raw:
-            raw[connector] = S.YES
-    for connector in sig.get("not_supported", ()):
-        if connector in raw:
-            raw[connector] = S.NA
+    ctx.memo[key] = raw
+    return raw
 
-    return {c: _STATE[v] for c, v in raw.items()}
+
+def cap_pms(cap: dict) -> list:
+    return cap.get("pms", DEFAULT_PMS)
+
+
+def eval_cap(ctx: Ctx, cid: str) -> dict:
+    """{pm: {connector: raw}} for one capability, rubric exceptions applied."""
+    if cid in ctx.cap_raw:
+        return ctx.cap_raw[cid]
+    if cid in ctx.busy:
+        raise SystemExit(f"rubric: capability {cid!r} refers to itself through `cap` signals")
+    ctx.busy.add(cid)
+    cap = ctx.caps[cid]
+    sig = cap["signal"]
+    per_pm_sig = "type" not in sig            # {"card": sig, "applepay": sig, ...}
+    out = {}
+    if not per_pm_sig and not cap.get("perPm", True):
+        shared = eval_sig(ctx, sig, None)
+        out = {pm: dict(shared) for pm in cap_pms(cap)}
+    else:
+        for pm in cap_pms(cap):
+            s = sig.get(pm) if per_pm_sig else sig
+            if s is None:
+                raise SystemExit(f"rubric: {cid!r} lists {pm!r} in pms but has no signal for it")
+            out[pm] = dict(eval_sig(ctx, s, pm))
+
+    # Verified exceptions — vendor answers, processor limitations, detector
+    # traps — are reviewed facts and win over the pattern. `connector` names a
+    # cell as an open question explicitly; `na` is applied last.
+    seen = {}
+    for state in (MET, GAP, CONNECTOR, NA):
+        for pm_key, names in cap.get("exceptions", {}).get(state, {}).items():
+            for pm in (cap_pms(cap) if pm_key == "*" else [pm_key]):
+                if pm not in out:
+                    print(f"note: {cid} exception for {pm!r}, which the column does not apply to")
+                    continue
+                for n in names:
+                    if n not in out[pm]:
+                        print(f"note: {cid} exception names {n!r}, no longer in the fleet")
+                        continue
+                    if (n, pm) in seen and seen[(n, pm)] != state:
+                        print(f"note: {cid} lists {n} under both {seen[(n, pm)]} and {state} for {pm}")
+                    seen[(n, pm)] = state
+                    out[pm][n] = _RAW[state]
+    ctx.cap_raw[cid] = out
+    ctx.busy.discard(cid)
+    return out
+
+
+def confidence(cap: dict, pm: str) -> str:
+    c = cap.get("confidence", "proven")
+    return c.get(pm, "proven") if isinstance(c, dict) else c
+
+
+def is_scored(cap: dict, pm: str) -> bool:
+    return confidence(cap, pm) != "best-effort"
+
+
+def score(caps: list, cells: dict) -> dict:
+    """Overall met / gaps / na / scored / effort / pct for one connector.
+
+    Distinct work, counted once: a PM-independent column (perPm=false) once,
+    a per-PM column once per payment method it applies to. A payment method the
+    connector does not accept (Card on an APM-only processor, a wallet on a
+    card-only one) contributes only its acceptance cell — otherwise one unbuilt
+    wallet arm would surface as a dozen gaps and bury the connector in the
+    queue. `connector` (needed connector support) and best-effort columns are
+    excluded, exactly as unknown and best-effort were before.
+    """
+    accepted = {pm: cells.get(ACCEPT_CAP, {}).get(pm) == MET for pm in DEFAULT_PMS}
+    met = gap = na = effort = 0
+    for cap in caps:
+        pms = cap_pms(cap)
+        if not cap.get("perPm", True):
+            pms = pms[:1]
+        for pm in pms:
+            if not is_scored(cap, pm):
+                continue
+            if cap.get("perPm", True) and not accepted.get(pm, True) and cap["id"] != ACCEPT_CAP:
+                continue
+            st = cells[cap["id"]].get(pm)
+            if st == MET:
+                met += 1
+            elif st == GAP:
+                gap += 1
+                effort += cap["weight"]
+            elif st == NA:
+                na += 1
+    scored = met + gap
+    return {"met": met, "gaps": gap, "na": na, "scored": scored, "effort": effort,
+            "pct": round(100 * met / scored) if scored else 0}
+
+
+def export_capability(c: dict) -> dict:
+    """The published shape of a rubric capability.
+
+    grace-boss/db/export_dashboard.py rebuilds this file from the database and
+    must produce it byte for byte, so it uses this exact key order. Keys a
+    capability lacks are omitted, which keeps an old rubric's output unchanged.
+    """
+    out = {k: c[k] for k in ("id", "label", "description", "weight")}
+    out["short"] = c.get("short", c["label"])
+    for k in ("group", "pms", "perPm", "covers", "coreGap"):
+        if k in c:
+            out[k] = c[k]
+    out["signal"] = c["signal"]
+    if "exceptions" in c:
+        out["exceptions"] = c["exceptions"]
+    out["confidence"] = c.get("confidence", "proven")
+    return out
 
 
 ROSTER = Path(__file__).resolve().parent / "creds-roster.json"
@@ -180,6 +356,8 @@ def assert_no_hyperswitch() -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--baselines", action="store_true",
+                    help="print each verified column's met count per payment method, for the rubric")
     args = ap.parse_args()
 
     assert_no_hyperswitch()
@@ -191,38 +369,26 @@ def main() -> None:
 
     rubric = json.loads(RUBRIC.read_text())
     caps = rubric["capabilities"]
+    ctx = Ctx(rubric, flows, buckets)
+    raw = {cap["id"]: eval_cap(ctx, cap["id"]) for cap in caps}
     probe = probe_secondary()
     tiers = connector_tiers()
-    cells = {cap["id"]: evaluate(cap, flows, buckets) for cap in caps}
-
-    # Only proven fields score. A best-effort signal is shown because the
-    # information is useful, but letting it move met/gaps/effort would put an
-    # unprovable number inside one presented as provable.
-    scored_caps = [c for c in caps if c.get("confidence", "proven") == "proven"]
+    pm_ids = [p["id"] for p in rubric.get("payment_methods", [])] or DEFAULT_PMS
 
     rows = []
     for c in S.connector_set():
-        row = {cap["id"]: cells[cap["id"]][c] for cap in caps}
-        met = sum(1 for cap in scored_caps if row[cap["id"]] == MET)
-        gap = sum(1 for cap in scored_caps if row[cap["id"]] == GAP)
-        # not_supported is excluded from the denominator, not counted as a gap:
-        # a connector is not less MVP-ready because its processor has no refund
-        # API. Including it would both understate pct and invent effort.
-        na = sum(1 for cap in scored_caps if row[cap["id"]] == NA)
-        effort = sum(cap["weight"] for cap in scored_caps if row[cap["id"]] == GAP)
-        scored = met + gap
+        cells = {}
+        for cap in caps:
+            per = raw[cap["id"]]
+            # payment-method order comes from the rubric, never from evaluation order
+            cells[cap["id"]] = {pm: _STATE[per[pm][c]] for pm in pm_ids if pm in per}
         rows.append({
             "name": c,
             "tier": tiers[c],
-            "cells": row,
+            "cells": cells,
             "flows": flows[c],
             "probe": probe[c],
-            "met": met,
-            "gaps": gap,
-            "na": na,
-            "scored": scored,
-            "effort": effort,
-            "pct": round(100 * met / scored) if scored else 0,
+            **score(caps, cells),
         })
 
     rows.sort(key=lambda r: (-r["pct"], r["effort"], r["name"]))
@@ -230,21 +396,39 @@ def main() -> None:
         "generatedAt": datetime.datetime.now().isoformat(timespec="seconds"),
         "source": "UCS only (hyperswitch-prism). Scored from Rust source; the field probe is a secondary signal.",
         "provenance": S.git_provenance(REPO_ROOT) if hasattr(S, "git_provenance") else None,
-        "capabilities": [
-            {k: c[k] for k in ("id", "label", "description", "weight")}
-            # `short` is the matrix column header; falls back so it is optional.
-            | {"short": c.get("short", c["label"])}
-            | {"signal": c["signal"], "confidence": c.get("confidence", "proven")}
-            for c in caps
-        ],
-        "connectors": rows,
     }
+    for key, out_key in (("payment_methods", "paymentMethods"), ("groups", "groups")):
+        if key in rubric:
+            payload[out_key] = rubric[key]
+    payload["capabilities"] = [export_capability(c) for c in caps]
+    if "checklist" in rubric:
+        payload["checklist"] = rubric["checklist"]
+    payload["connectors"] = rows
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(payload, indent=2) + "\n")
 
+    # Drift guard for the arm-aware detectors, which were checked connector by
+    # connector against source. Only a DROP warns: GRACE implementing
+    # connectors raises these counts every week, while code that changed shape
+    # under a pattern shows up as support silently vanishing.
     from collections import Counter
-    print(f"✅ {len(rows)} connectors × {len(caps)} capabilities "
-          f"({len(scored_caps)} proven, {len(caps) - len(scored_caps)} best-effort) → {args.out}")
+    counts = {cap["id"]: {pm: sum(1 for r in rows if r["cells"][cap["id"]].get(pm) == MET)
+                          for pm in cap_pms(cap)} for cap in caps}
+    for cap in caps:
+        base = cap.get("baseline") or {}
+        for pm, was in base.items():
+            now = counts[cap["id"]].get(pm)
+            if now is not None and was - now > max(2, round(0.1 * was)):
+                print(f"warning: {cap['id']}[{pm}] met fell {was} -> {now}; re-check its detector against "
+                      f"source, then refresh the baseline with --baselines")
+    if args.baselines:
+        print(json.dumps(counts, indent=1))
+
+    cells_per = sum(len(cap_pms(c)) for c in caps)
+    tally = Counter(st for r in rows for per in r["cells"].values() for st in per.values())
+    print(f"✅ {len(rows)} connectors × {len(caps)} capabilities × {len(pm_ids)} payment methods "
+          f"({cells_per} applicable cells each) → {args.out}")
+    print(f"   cells: " + " · ".join(f"{k} {tally[k]}" for k in (MET, GAP, CONNECTOR, NA)))
     print(f"   at MVP: {sum(1 for r in rows if r['gaps'] == 0)} · "
           f"gaps {sum(r['gaps'] for r in rows)} · "
           f"n/a {sum(r['na'] for r in rows)} · "

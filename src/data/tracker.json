@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T16:10:41",
+  "generatedAt": "2026-11-30T16:20:41",
   "repo": "juspay/hyperswitch-prism",
   "ledger": null,
   "prsOk": true,
@@ -15,7 +15,7 @@
       "connector": "peachpaymentss2s",
       "draft": false,
       "author": "peeyushshukla-juspay",
-      "updatedAt": "2026-11-30T10:39:13Z",
+      "updatedAt": "2026-11-30T10:42:52Z",
       "mergedAt": null
     },
     {

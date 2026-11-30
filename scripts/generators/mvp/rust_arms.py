@@ -270,9 +270,19 @@ _NA_WORDS = re.compile(r"NotSupported|not_supported|Unsupported|unsupported|NotA
 _GAP_WORDS = re.compile(r"NotImplemented|not_implemented|unimplemented|NotYetImplemented|pending implementation")
 
 
+_LINE_COMMENT = re.compile(r"//[^\n]*")
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+
+
 def refuses(body: str) -> bool:
-    """True when an arm body's first action is to return an error."""
-    return bool(_REFUSE_HEAD.match(body))
+    """True when an arm body's first action is to return an error.
+
+    Comments are stripped first: datatrans refuses network-transaction-id MIT
+    with `=> { // Datatrans MIT can only charge ...\\n Err(NotSupported ..) }`,
+    and matching the raw text read the comment, missed the Err, and scored the
+    refusal as support.
+    """
+    return bool(_REFUSE_HEAD.match(_BLOCK_COMMENT.sub(" ", _LINE_COMMENT.sub(" ", body))))
 
 
 def refusal_kind(body: str, src: Source | None = None, _depth: int = 0) -> str:

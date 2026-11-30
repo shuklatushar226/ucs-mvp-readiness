@@ -84,7 +84,10 @@ def _combine_refusals(kinds) -> str:
 # word-bounded `Capture` missed saferpay's and globalpayments_heartland's capture
 # bodies, both of which do send `capture_money`.
 FLOW_HEADER = {
-    "Authorize": r"Authorize\b|PaymentsAuthorizeData|(?i:authoriz(?:e|ation)_request)",
+    # `Authorize(?!d)`, not `Authorize\b`: nmi builds its request in
+    # `fn try_from(data: &NmiAuthorizeRouterData<T>)`, and a word boundary missed
+    # every such alias (and with it nmi's CIT handling)
+    "Authorize": r"Authorize(?!d)|PaymentsAuthorizeData|(?i:authoriz(?:e|ation)_request)",
     "RepeatPayment": r"RepeatPayment|(?i:repeat_payment)",
     "SetupMandate": r"SetupMandate|(?i:setup_mandate)",
     "Capture": r"(?i:captur)",
@@ -108,6 +111,10 @@ _TRIVIAL_TOKEN = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*|\d+|\S")
 _TRIVIAL_WORDS = {"None", "true", "false", "Ok", "Some", "(", ")", "{", "}", ","}
 
 
+# an arm guard: the `if` of `Pattern if cond =>`, in the masked pattern text
+_GUARD = re.compile(r"\bif\b")
+
+
 def _is_trivial(body: str) -> bool:
     """Linear token check (a nested-quantifier regex backtracked for minutes).
 
@@ -128,11 +135,17 @@ def _arm_verdicts(s: Source, pattern_rx: re.Pattern, within=None, need_binding_r
     need_binding_rx: for token-form arms, an `Encrypted(_)` arm that does not
     refuse only counts as support if its body still reaches the token
     (`uses_rx`, e.g. a getter); a named binding is enough on its own.
+
+    A GUARDED refusal (`Variant(x) if <cond> => Err(..)`) refuses a sub-case,
+    not the variant: authorizedotnet's SetupMandate refuses Apple Pay only
+    `if` the token is decrypted, and saves the encrypted one through the next
+    arm. Counting it scored $0 mandate setup on Apple Pay as unsupported.
     """
     accepted, kinds = False, []
-    for pat, body, _, _ in s.arms_matching(pattern_rx, within):
+    for pat, body, st, _ in s.arms_matching(pattern_rx, within):
         if refuses(body):
-            kinds.append(refusal_kind(body, s))
+            if not _GUARD.search(s.masked[st:st + len(pat)]):
+                kinds.append(refusal_kind(body, s))
             continue
         if _is_trivial(body):
             continue
@@ -362,9 +375,11 @@ def capture_mode(mode: str) -> dict:
 
 # --- mandates -------------------------------------------------------------------------
 
+# setup_mandate_details is how HS's `mandate_data` arrives; noon stores the
+# card only when it is present, and reading only OffSession scored it a gap.
 _CIT_READ = re.compile(
     r"is_customer_initiated_mandate_payment\s*\(|is_mandate_payment\s*\(|"
-    r"FutureUsage::OffSession|\.setup_future_usage\b|\.off_session\b"
+    r"FutureUsage::OffSession|\.setup_future_usage\b|\.off_session\b|\.setup_mandate_details\b"
 )
 
 
@@ -395,8 +410,24 @@ def cit_mandate(flows: dict) -> dict:
     return out
 
 
+# `PaymentMethodData::Wallet(wallet_data) => <handler>(wallet_data)`: the whole
+# wallet family handed on to a builder, with a named binding (not `_`).
+_WALLET_FAMILY_BINDING = re.compile(r"PaymentMethodData::Wallet\s*\(\s*[a-z_]\w*\s*\)")
+
+
 def setup_mandate_wallet(wallet: str) -> dict:
-    """A $0 SetupMandate arm for this wallet inside the SetupMandate request path."""
+    """$0 SetupMandate for this wallet, inside the SetupMandate request path.
+
+    YES on an arm naming the wallet, or when the path hands the whole wallet
+    family to a builder (`Wallet(w) => PaymentDetails::try_from(w)?`, as
+    authorizedotnet does) for a wallet the connector takes elsewhere — unless
+    an UNGUARDED arm on the path refuses that wallet by name (bankofamerica's
+    SetupMandate lists ApplePay | GooglePay => NotImplemented). A generic
+    `Wallet(_) => Err` is boilerplate that never names the wallet, so it is
+    not read as an answer either way.
+    """
+    tokens = {k: wallet_token(wallet, k) for k in ("encrypted", "decrypted")}
+    named = compile_rx(rf"(?:^|[^\w])(?:[\w:]*::)?(?:{WALLET_VARIANT[wallet]})\b")
     out = {}
     for c in S.connector_set():
         spans = region(c, "SetupMandate")
@@ -404,6 +435,16 @@ def setup_mandate_wallet(wallet: str) -> dict:
             out[c] = UNKNOWN
             continue
         v = variant_support(c, WALLET_VARIANT[wallet], within=spans)
+        if v != YES:
+            s = src(c)
+            unguarded = lambda p, st: not _GUARD.search(s.masked[st:st + len(p)])
+            refused_by_name = any(refuses(b) and unguarded(p, st)
+                                  for p, b, st, _ in s.arms_matching(named, spans))
+            delegates = any(not refuses(b) and unguarded(p, st)
+                            for p, b, st, _ in s.arms_matching(_WALLET_FAMILY_BINDING, spans))
+            taken = YES in (tokens["encrypted"][c], tokens["decrypted"][c])
+            if delegates and taken and not refused_by_name:
+                v = YES
         # silent inside a built SetupMandate path: the builder's catch-all
         # refuses everything it does not list, so it is unbuilt work
         out[c] = NO if v == UNKNOWN else v
@@ -495,10 +536,13 @@ def three_ds_card(flows: dict) -> dict:
     # three refusal idioms: `if ..is_three_ds() { return Err }` (bankofamerica),
     # the same without `return` (fiserv), and `auth_type == ..ThreeDs { Err }`
     # (tesouro, jpmorgan)
-    if_rx = compile_rx(
-        r"(?:if\s+[\w.&()?\s]*?is_three_ds\s*\(\s*\)\s*\??|==\s*(?:[\w:]*::)?AuthenticationType::ThreeDs)"
-        r"\s*\{\s*(?:return\s+)?Err\s*\("
-    )
+    # Any `if` whose condition asks for 3DS and whose block returns Err —
+    # including conjunctions: zift refuses `if is_three_ds() &&
+    # authentication_data.is_none()` (native 3DS) while doing external 3DS.
+    # A negated test (`if !..is_three_ds()`) refuses the opposite and is skipped.
+    if_rx = compile_rx(r"\bif\s+(?P<cond>[^{;]*?)\{\s*(?:return\s+)?Err\s*\(")
+    asks_3ds = compile_rx(r"(?<![!\w])(?:[\w.()&]*\.)?is_three_ds\s*\(\s*\)|==\s*(?:[\w:]*::)?AuthenticationType::ThreeDs")
+    negated = compile_rx(r"!\s*(?:[\w.()&]*\.)?is_three_ds\s*\(")
     arm_rx = compile_rx(r"AuthenticationType::ThreeDs\b")
     out = {}
     for c in S.connector_set():
@@ -506,7 +550,8 @@ def three_ds_card(flows: dict) -> dict:
         if native.get(c) == YES:
             out[c] = YES
             continue
-        kinds = [refusal_kind(s.text[mo.end() - 4: mo.end() + 600], s) for mo in if_rx.finditer(s.masked)]
+        kinds = [refusal_kind(s.text[mo.end() - 4: mo.end() + 600], s) for mo in if_rx.finditer(s.masked)
+                 if asks_3ds.search(mo.group("cond")) and not negated.search(mo.group("cond"))]
         kinds += [refusal_kind(b, s) for p, b, _, _ in s.arms_matching(arm_rx) if refuses(b)]
         maps_flag = any(not refuses(b) for p, b, _, _ in s.arms_matching(arm_rx))
         uses = bool(_THREE_DS_INLINE.search(s.masked))
@@ -535,7 +580,10 @@ def external_three_ds_card() -> dict:
     its cavv / eci / ds-transaction id mapped. Refused: `authentication_data.is_some()`
     guarding a `return Err`."""
     read = compile_rx(r"request\s*\.\s*authentication_data\b")
-    fields = compile_rx(r"\b(?:cavv|eci|ds_trans(?:action)?_id|threeds_server_transaction_id)\b")
+    # cavv / eci are what an externally authenticated payment must carry.
+    # threeds_server_transaction_id is NOT evidence: redsys reads it for its own
+    # native 3DS session and drops an external cavv/eci entirely.
+    fields = compile_rx(r"\.\s*(?:cavv|eci)\b")
     refuse = compile_rx(r"authentication_data\s*\.\s*(?:is_some|as_ref\(\)\s*\.\s*is_some)\s*\(\s*\)\s*\{\s*(?:return\s+)?Err\s*\(")
     out = {}
     for c in S.connector_set():

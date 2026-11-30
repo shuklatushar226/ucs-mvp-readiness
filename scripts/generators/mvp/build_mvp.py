@@ -42,9 +42,14 @@ MET, GAP, NA, CONNECTOR = "met", "gap", "na", "connector"
 _STATE = {S.YES: MET, S.NO: GAP, S.NA: NA, S.UNKNOWN: CONNECTOR}
 _RAW = {v: k for k, v in _STATE.items()}
 DEFAULT_PMS = ["card", "applepay", "googlepay"]
-# A payment method is "accepted" when this capability is met for it; scoring of
-# the method's other cells is gated on it (see score()).
-ACCEPT_CAP = "pay_auto"
+# A payment method is "accepted" when the gate capability is met for it; scoring
+# of the method's other cells is gated on it (see score()). On a method that is
+# NOT accepted, ACCEPT_CELL is the one cell that still counts — its state equals
+# the gate's there. pay_auto used to be both, which made payme (auth-only, so its
+# automatic capture is a gap) look as if it took no cards.
+GATE_CAP = "accepts"
+ACCEPT_CELL = "pay_auto"
+GATE_GROUP = "gate"
 
 
 class Ctx:
@@ -198,7 +203,8 @@ def confidence(cap: dict, pm: str) -> str:
 
 
 def is_scored(cap: dict, pm: str) -> bool:
-    return confidence(cap, pm) != "best-effort"
+    """Best-effort columns and the acceptance gate are shown/used, never scored."""
+    return cap.get("group") != GATE_GROUP and confidence(cap, pm) != "best-effort"
 
 
 def score(caps: list, cells: dict) -> dict:
@@ -212,7 +218,8 @@ def score(caps: list, cells: dict) -> dict:
     queue. `connector` (needed connector support) and best-effort columns are
     excluded, exactly as unknown and best-effort were before.
     """
-    accepted = {pm: cells.get(ACCEPT_CAP, {}).get(pm) == MET for pm in DEFAULT_PMS}
+    gate = cells.get(GATE_CAP) or cells.get(ACCEPT_CELL, {})
+    accepted = {pm: gate.get(pm) == MET for pm in DEFAULT_PMS}
     met = gap = na = effort = 0
     for cap in caps:
         pms = cap_pms(cap)
@@ -221,7 +228,7 @@ def score(caps: list, cells: dict) -> dict:
         for pm in pms:
             if not is_scored(cap, pm):
                 continue
-            if cap.get("perPm", True) and not accepted.get(pm, True) and cap["id"] != ACCEPT_CAP:
+            if cap.get("perPm", True) and not accepted.get(pm, True) and cap["id"] != ACCEPT_CELL:
                 continue
             st = cells[cap["id"]].get(pm)
             if st == MET:

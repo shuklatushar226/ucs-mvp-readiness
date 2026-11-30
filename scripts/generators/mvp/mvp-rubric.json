@@ -44,7 +44,32 @@
     "",
     "OVERCAPTURE IS A PRISM CORE GAP: the Authorize proto has no overcapture field and",
     "domain_types hardcodes enable_overcapture: None, so no connector can request it through",
-    "prism today. The column is shown (coreGap) and not scored until that is fixed.",
+    "prism today. The column is shown last, in its own group (coreGap), and not scored until that",
+    "is fixed.",
+    "",
+    "CATCH-ALLS ARE NOT ANSWERS (operator decision, 2026-11-30). A refusal counts only when it",
+    "names the variant. `_ => Err(..)` and `PaymentMethodData::Wallet(_) => Err(..)` are exhaustive-",
+    "match boilerplate written before anyone asked that processor, so a cell they alone cover is",
+    "`connector` \u2014 ask the connector's support team. Counting them flipped 290 cells on no evidence.",
+    "A GUARDED arm (`Pattern if cond => Err`) refuses only its sub-case, not the variant.",
+    "",
+    "FIXED CAPTURE MODES. Ten connectors build Capture but never read capture_method, so every",
+    "authorization goes out one way. Read connector by connector (2026-11-30): auth-only (manual",
+    "works, automatic never charges) payme (sale_type \"authorize\"), juspay (auto_capture: false),",
+    "affirm, tamara; sale-only easebuzz, payu, phonepe, placetopay; pinelabs_online honours only an",
+    "untyped connector_feature_data blob; twoc_twop_paco reports Charged after a pre-auth that the",
+    "code says still needs /Settlement \u2014 whether the account auto-settles is a vendor question.",
+    "Recorded as exceptions on pay_auto / pay_manual (card; their wallets are not accepted).",
+    "",
+    "KNOWN DETECTOR LIMIT. A refusal of mandate intent written as an `if` on one payment path",
+    "(`if setup_future_usage == OffSession { return Err(NotSupported) }` inside nexixpay's Google",
+    "Pay builder) cannot be scoped to its payment method by pattern, so such cases found in audit are",
+    "recorded as exceptions (jpmorganorbital, saferpay, nexixpay) rather than detected.",
+    "",
+    "THE ACCEPTANCE GATE. `accepts` (group gate) is not a column and is not scored: it says whether",
+    "the connector takes the payment method at all, and a method it does not take counts only",
+    "through its pay_auto cell. pay_auto used to be the gate, which made payme \u2014 whose automatic",
+    "capture is a gap \u2014 look as if it took no cards.",
     "",
     "DROPPED (not in the field list): chargeback notify/evidence; Apple/Google Pay redirect (no",
     "proto field reaches it) and third-party SDK (braintree and juspay only). Refund sync and the",
@@ -92,15 +117,38 @@
     {
       "id": "webhook",
       "label": "Webhooks"
+    },
+    {
+      "id": "core",
+      "label": "Prism core gap"
     }
   ],
   "capabilities": [
+    {
+      "id": "accepts",
+      "group": "gate",
+      "label": "Accepts the payment method",
+      "short": "Accepts",
+      "description": "Gate, not a column: does the connector take this payment method at all? Card: Authorize built and a Card arm taken. Wallets: the wallet's token accepted in either form (connector-decrypted or decrypted). On a method the connector does not take, only the pay_auto cell is counted, so a card-only processor is not partly 'Apple Pay ready'.",
+      "covers": [],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": true,
+      "signal": {
+        "type": "pm_accept"
+      },
+      "weight": 0,
+      "confidence": "verified"
+    },
     {
       "id": "pay_auto",
       "group": "payment",
       "label": "One-time payment \u00b7 automatic capture",
       "short": "One-time auto",
-      "description": "PaymentService.Authorize with capture_method AUTOMATIC. Guest and one-time are the same request \u2014 a guest payment only omits customer.id, and no Card/Apple Pay/Google Pay connector requires a customer for a one-time payment (the 25 that require one do so on CIT or APM arms). Card: Authorize built and a Card arm taken. Wallets: the token accepted in either form. Automatic is UCS's default, so only an explicit refusal counts against it.",
+      "description": "PaymentService.Authorize with capture_method AUTOMATIC. Guest and one-time are the same request \u2014 a guest payment only omits customer.id, and no Card/Apple Pay/Google Pay connector requires a customer for a one-time payment (the 25 that require one do so on CIT or APM arms). Card: Authorize built and a Card arm taken. Wallets: the token accepted in either form. Automatic is UCS's default, so only an explicit refusal counts against it \u2014 except where the connector always sends auth-only (payme, juspay: automatic never charges) or reports a pre-auth as Charged (twoc_twop_paco: ask whether it auto-settles).",
       "covers": [
         "GUEST PAYMENT AUTOMATIC CAPTURE (without customer)",
         "ONE TIME PAYMENT AUTOMATIC CAPTURE"
@@ -123,10 +171,23 @@
           }
         ]
       },
+      "exceptions": {
+        "gap": {
+          "card": [
+            "juspay",
+            "payme"
+          ]
+        },
+        "connector": {
+          "card": [
+            "twoc_twop_paco"
+          ]
+        }
+      },
       "weight": 2,
       "confidence": "verified",
       "baseline": {
-        "card": 91,
+        "card": 88,
         "applepay": 33,
         "googlepay": 35
       }
@@ -136,7 +197,7 @@
       "group": "payment",
       "label": "One-time payment \u00b7 manual capture",
       "short": "One-time manual",
-      "description": "Authorize with capture_method MANUAL, then PaymentService.Capture. Needs Capture built AND the authorize path to honour Manual (an is_auto_capture() branch or a Manual arm). Ten connectors build Capture but never read the flag, so every authorization goes out one way (payme hardcodes \"authorize\", juspay auto_capture:false) \u2014 scored a gap.",
+      "description": "Authorize with capture_method MANUAL, then PaymentService.Capture. Needs Capture built AND the authorize path to honour Manual (an is_auto_capture() branch or a Manual arm). Ten connectors build Capture but never read the flag, so every authorization goes out one way \u2014 a gap when that one way is a sale; payme and juspay always send auth-only, so for them manual capture is exactly what works.",
       "covers": [
         "GUEST PAYMENT MANUAL CAPTURE (without customer)",
         "ONE TIME PAYMENT MANUAL CAPTURE"
@@ -166,10 +227,18 @@
           }
         ]
       },
+      "exceptions": {
+        "met": {
+          "card": [
+            "juspay",
+            "payme"
+          ]
+        }
+      },
       "weight": 1,
       "confidence": "verified",
       "baseline": {
-        "card": 74,
+        "card": 76,
         "applepay": 32,
         "googlepay": 34
       }
@@ -356,7 +425,7 @@
       "weight": 8,
       "confidence": "verified",
       "baseline": {
-        "card": 29
+        "card": 27
       }
     },
     {
@@ -394,14 +463,23 @@
           "googlepay": [
             "worldpay"
           ]
+        },
+        "na": {
+          "card": [
+            "jpmorganorbital",
+            "saferpay"
+          ],
+          "googlepay": [
+            "nexixpay"
+          ]
         }
       },
       "weight": 3,
       "confidence": "verified",
       "baseline": {
-        "card": 43,
-        "applepay": 26,
-        "googlepay": 27
+        "card": 45,
+        "applepay": 27,
+        "googlepay": 28
       }
     },
     {
@@ -481,14 +559,19 @@
           "googlepay": [
             "checkout"
           ]
+        },
+        "na": {
+          "googlepay": [
+            "nexixpay"
+          ]
         }
       },
       "weight": 3,
       "confidence": "verified",
       "baseline": {
         "card": 50,
-        "applepay": 15,
-        "googlepay": 16
+        "applepay": 16,
+        "googlepay": 17
       }
     },
     {
@@ -496,7 +579,7 @@
       "group": "mandate",
       "label": "Repeat CIT \u00b7 stored-credential flag",
       "short": "Repeat CIT",
-      "description": "A customer-present payment on a saved card: HS sends a plain Authorize with the vaulted card + CVC and is_stored_credential=true (it does NOT use RepeatPayment). The request is otherwise identical to a one-time payment, so the only connector-level difference is sending the stored-credential indicator \u2014 read by a handful of connectors. Card only: wallet cryptograms are single-use. Best-effort: ignoring the flag still charges the card.",
+      "description": "A customer-present payment on a saved card: HS sends a plain Authorize with the vaulted card + CVC and is_stored_credential=true (it does NOT use RepeatPayment). The request is otherwise identical to a one-time payment, so the only connector-level difference is sending the stored-credential indicator \u2014 read (a field READ: tsys_transit only ever writes `is_stored_credential: None`) by a handful of connectors. Card only: wallet cryptograms are single-use. Best-effort: ignoring the flag still charges the card.",
       "covers": [
         "REPEAT CIT (saved card)"
       ],
@@ -512,7 +595,7 @@
           },
           {
             "type": "reads_field",
-            "field": "is_stored_credential",
+            "field": "\\.is_stored_credential\\b",
             "silent": "no"
           }
         ]
@@ -726,12 +809,17 @@
             "nexixpay",
             "noon"
           ]
+        },
+        "met": {
+          "card": [
+            "tsys_transit"
+          ]
         }
       },
       "weight": 3,
       "confidence": "verified",
       "baseline": {
-        "card": 16,
+        "card": 17,
         "applepay": 3,
         "googlepay": 3
       }
@@ -768,6 +856,13 @@
             "pm_variant": "network_token"
           }
         ]
+      },
+      "exceptions": {
+        "na": {
+          "card": [
+            "nexixpay"
+          ]
+        }
       },
       "weight": 3,
       "confidence": "verified",
@@ -897,36 +992,6 @@
       },
       "weight": 3,
       "confidence": "proven"
-    },
-    {
-      "id": "overcapture",
-      "group": "post",
-      "label": "Overcapture",
-      "short": "Overcapture",
-      "description": "Capturing MORE than was authorized. HS: enable_overcapture on a manual-capture payment, then is_overcapture_enabled on Capture/PSync. Blocked in prism core: the Authorize proto has no overcapture field and domain_types hardcodes enable_overcapture: None, so no connector can request it through prism today. Cells default to 'ask the connector's support team'; stripe supports it (its handling is in the connector, unreachable).",
-      "covers": [
-        "OVERCAPTURE"
-      ],
-      "pms": [
-        "card",
-        "applepay",
-        "googlepay"
-      ],
-      "perPm": false,
-      "signal": {
-        "type": "constant",
-        "value": "unknown"
-      },
-      "exceptions": {
-        "gap": {
-          "*": [
-            "stripe"
-          ]
-        }
-      },
-      "weight": 2,
-      "confidence": "best-effort",
-      "coreGap": "prism's Authorize proto has no overcapture request field (domain_types hardcodes enable_overcapture: None)"
     },
     {
       "id": "void",
@@ -1064,6 +1129,36 @@
       },
       "weight": 2,
       "confidence": "proven"
+    },
+    {
+      "id": "overcapture",
+      "group": "core",
+      "label": "Overcapture",
+      "short": "Overcapture",
+      "description": "Capturing MORE than was authorized. HS: enable_overcapture on a manual-capture payment, then is_overcapture_enabled on Capture/PSync. Blocked in prism core: the Authorize proto has no overcapture field and domain_types hardcodes enable_overcapture: None, so no connector can request it through prism today. Cells default to 'ask the connector's support team'; stripe supports it (its handling is in the connector, unreachable).",
+      "covers": [
+        "OVERCAPTURE"
+      ],
+      "pms": [
+        "card",
+        "applepay",
+        "googlepay"
+      ],
+      "perPm": false,
+      "signal": {
+        "type": "constant",
+        "value": "unknown"
+      },
+      "exceptions": {
+        "gap": {
+          "*": [
+            "stripe"
+          ]
+        }
+      },
+      "weight": 2,
+      "confidence": "best-effort",
+      "coreGap": "prism's Authorize proto has no overcapture request field (domain_types hardcodes enable_overcapture: None)"
     }
   ],
   "checklist": [

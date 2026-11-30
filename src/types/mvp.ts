@@ -3,34 +3,70 @@
 /**
  * Cell states. Only `met` and `gap` are scored.
  *
- * `na` is the connector declaring the processor does not support the capability
- * at all (the macro's `not_supported` list, which raises a different runtime
- * error from `not_implemented`). It is not a gap — no amount of work closes it —
- * so it is excluded from the denominator rather than counted against the
- * connector.
+ * `connector` is "needed connector support": the source neither implements nor
+ * refuses the capability, so nobody has recorded whether the processor can do
+ * it — the connector's support team has to be asked. It replaced `unknown`
+ * ("the source does not say") with the action that resolves it. Not scored.
  *
- * `unknown` is deliberate and distinct from `gap`: "the source does not say"
- * and "the source says no" are different facts. `alias` marks a rubric row that
- * duplicates another (the Relay rows), shown for fidelity to the sheet but
- * never scored.
+ * `na` is the connector declaring the processor does not support the capability
+ * at all (the macro's `not_supported` list or a NotSupported refusal, which
+ * raise a different runtime error from `not_implemented`). It is not a gap — no
+ * amount of work closes it — so it is excluded from the denominator rather than
+ * counted against the connector.
+ *
+ * "Not applicable to this payment method" is not a state: no cell is stored for
+ * a payment method outside the capability's `pms`.
  */
-export type MvpCellState = "met" | "gap" | "na" | "unknown" | "alias";
+export type MvpCellState = "met" | "gap" | "connector" | "na";
+
+export type MvpPaymentMethod = "card" | "applepay" | "googlepay";
+
+export interface MvpPaymentMethodInfo {
+  id: MvpPaymentMethod;
+  label: string;
+}
+
+export interface MvpGroup {
+  id: string;
+  label: string;
+}
+
+/**
+ * "proven" — a compiler-enforced flow declaration or trait override.
+ * "verified" — an arm-aware source detector checked connector by connector.
+ * Both are scored. "best-effort" — a real capability with no certain signal,
+ * displayed because it is useful and excluded from scoring.
+ */
+export type MvpConfidence = "proven" | "verified" | "best-effort";
 
 export interface MvpCapability {
-  /**
-   * "proven" — a compiler-enforced declaration; the cell is a fact, and these
-   * alone drive met/gaps/effort/pct.
-   * "best-effort" — a real capability with no certain signal. Displayed because
-   * it is useful, excluded from scoring so it cannot contaminate a provable number.
-   */
-  confidence: "proven" | "best-effort";
+  /** One tier for the column, or one per payment method (3DS: card verified, Google Pay best-effort). */
+  confidence: MvpConfidence | Partial<Record<MvpPaymentMethod, MvpConfidence>>;
   id: string;
   label: string;
   /** Abbreviated header for the matrix column; full `label` stays in the tooltip. */
   short: string;
   description: string;
   weight: number;
+  /** Column group in the matrix header (rubric `groups`). */
+  group?: string;
+  /** Payment methods the capability applies to; elsewhere no cell exists. */
+  pms?: MvpPaymentMethod[];
+  /** false: the signal is payment-method independent and copied to each PM — counted once. */
+  perPm?: boolean;
+  /** The user's original checklist fields this column stands for. */
+  covers?: string[];
+  /** Set when prism core itself cannot do this yet, so no connector work can close it. */
+  coreGap?: string;
   signal: Record<string, unknown>;
+  /** Reviewed facts that override the detector: {state: {pm | "*": [connector]}}. */
+  exceptions?: Partial<Record<MvpCellState, Record<string, string[]>>>;
+}
+
+/** One of the user's original 24 checklist lines, as columns that must all be met. */
+export interface MvpChecklistLine {
+  label: string;
+  all_of: string[] | Partial<Record<MvpPaymentMethod, string[]>>;
 }
 
 /** Secondary signal only — whether the probe could BUILD a request. Never scored. */
@@ -81,15 +117,21 @@ export interface MvpConnector {
 
   name: string;
   tier: MvpTier;
-  cells: Record<string, MvpCellState>;
+  /** cells[capability][paymentMethod] — only the payment methods the capability applies to. */
+  cells: Record<string, Partial<Record<MvpPaymentMethod, MvpCellState>>>;
   /** Implemented gRPC flows, extracted from Rust source. */
   flows: string[];
   probe: MvpProbe | null;
+  /**
+   * Overall scores across payment methods: distinct work counted once (a
+   * PM-independent column once; a method the connector does not accept only
+   * through its acceptance cell). Per-method scores: lib/scoring.ts.
+   */
   met: number;
   gaps: number;
-  /** Capabilities the processor does not support; excluded from `scored`. */
+  /** Cells the processor does not support; excluded from `scored`. */
   na: number;
-  /** met + gap — na, unknown and alias are excluded from the denominator. */
+  /** met + gap — na and connector (needed connector support) are excluded. */
   scored: number;
   effort: number;
   pct: number;
@@ -100,7 +142,10 @@ export interface MvpData {
   generatedAt: string;
   source: string;
   provenance: MvpGitProvenance | null;
+  paymentMethods: MvpPaymentMethodInfo[];
+  groups: MvpGroup[];
   capabilities: MvpCapability[];
+  checklist: MvpChecklistLine[];
   connectors: MvpConnector[];
 }
 

@@ -5,8 +5,37 @@ derived from Rust source and rebuilt daily.
 
 **Live:** https://ucs-mvp-readiness.netlify.app
 
-- `/mvp` — the matrix: 118 connectors × 16 capabilities, each row tiered by whether we hold credentials
-- `/mvp/metrics` — numeric rollup
+- `/mvp` — the matrix: 123 connectors × 19 capabilities × 3 payment methods (Card,
+  Apple Pay, Google Pay), each row tiered by whether we hold credentials
+- `/mvp/metrics` — numeric rollup, per payment method
+
+## The columns
+
+The 19 columns are the 24-field MVP checklist with every merge the code forces:
+two fields that produce the same prism request on the same code path are one
+column, because no connector can support one without the other.
+
+| Fields | Column | Why one |
+|---|---|---|
+| guest · one-time (manual) | `pay_manual` | same `Authorize`; a guest payment only omits `customer.id` |
+| guest · one-time (automatic) | `pay_auto` | same |
+| setup-mandate non-zero CIT, manual · automatic | `cit_mandate` | an `Authorize` with `OFF_SESSION`; manual is this column and `pay_manual` |
+| setup-mandate zero CIT, manual · automatic | `zero_auth_mandate` | `SetupRecurring` at $0 — nothing is captured |
+| wallet hyperswitch · merchant decryption | `wallet_decrypted` | both reach prism as the same `decrypted_data` oneof |
+
+Each column lists the payment methods it applies to; elsewhere no cell exists
+and the column is hidden (wallet decryption has no Card cell, external 3DS and
+network-token NTI no wallet cells). The rubric's `checklist` maps the original
+24 fields back onto the columns, and every connector's drawer shows them.
+
+Cell states: **met**, **gap** (not built — our work), **needed connector support**
+(the source neither implements nor refuses it, so the connector's support team
+has to be asked; each drawer lists the questions, ready to paste into an email),
+and **n/a** (the processor does not support it). When a vendor answers, record it
+in the rubric column's `exceptions` — `na` if they cannot, `gap` if they can.
+
+**Overcapture is blocked in prism core**: the Authorize proto has no overcapture
+field, so no connector can request it yet. The column is marked and not scored.
 
 ## Where the numbers come from
 
@@ -21,10 +50,14 @@ flow — implemented, `not_implemented:`, or `not_supported:` — and those buck
 must account for the entire fleet. `extract_flows.py` asserts that they do, which
 is what caught the fleet growing 108 → 113 → 119 without anyone noticing.
 
-**14 of 16 capabilities are `proven`** (a compiler-enforced declaration or a typed
-field read) and only those are scored. The other 2 are `best-effort`: shown
-because they are useful, excluded from scoring so they cannot contaminate a
-provable number.
+Columns are `proven` (a compiler-enforced flow declaration or trait override),
+`verified` (an arm-aware detector in `detectors.py` that reads the match arm's
+BODY — `Encrypted(_) => Err(..)` is a refusal, not support — and looks for MIT
+arms only inside the RepeatPayment request path; checked connector by connector,
+with a `baseline` per column so a sudden drop prints a warning), or
+`best-effort` (shown, not scored). Proven and verified columns are scored. A
+payment method the connector does not accept counts only through its
+acceptance cell, so a card-only processor is not partly "Apple Pay ready".
 
 The field probe (`data/field_probe/`) is deliberately **not** a scoring source. It
 records whether a request could be *built*, not whether the processor accepts it —

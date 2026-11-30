@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-11-20T15:20:42",
+  "generatedAt": "2026-11-30T11:25:36",
   "source": "UCS only (hyperswitch-prism). Scored from Rust source; the field probe is a secondary signal.",
   "provenance": {
     "path": "prism-catalog",
     "branch": "main",
-    "commit": "266d9bf",
-    "committedAt": "2026-11-20",
+    "commit": "8b2d98d",
+    "committedAt": "2026-11-29",
     "dirty": false
   },
   "capabilities": [
@@ -404,7 +404,7 @@
       ],
       "probe": {
         "buildableFlows": 14,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 11,
       "gaps": 0,
@@ -465,8 +465,8 @@
         "VoidPC"
       ],
       "probe": {
-        "buildableFlows": 18,
-        "probedFlows": 34
+        "buildableFlows": 19,
+        "probedFlows": 35
       },
       "met": 12,
       "gaps": 0,
@@ -523,8 +523,8 @@
         "Void"
       ],
       "probe": {
-        "buildableFlows": 7,
-        "probedFlows": 34
+        "buildableFlows": 8,
+        "probedFlows": 35
       },
       "met": 11,
       "gaps": 0,
@@ -580,7 +580,7 @@
       ],
       "probe": {
         "buildableFlows": 12,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 10,
       "gaps": 0,
@@ -636,7 +636,7 @@
       ],
       "probe": {
         "buildableFlows": 12,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 12,
       "gaps": 0,
@@ -696,7 +696,7 @@
       ],
       "probe": {
         "buildableFlows": 13,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 13,
       "gaps": 0,
@@ -757,7 +757,7 @@
       ],
       "probe": {
         "buildableFlows": 18,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 14,
       "gaps": 0,
@@ -816,7 +816,7 @@
       ],
       "probe": {
         "buildableFlows": 15,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 13,
       "gaps": 1,
@@ -877,7 +877,7 @@
       ],
       "probe": {
         "buildableFlows": 17,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 12,
       "gaps": 2,
@@ -934,7 +934,7 @@
       ],
       "probe": {
         "buildableFlows": 13,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 12,
       "gaps": 2,
@@ -989,7 +989,7 @@
       ],
       "probe": {
         "buildableFlows": 11,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 12,
       "gaps": 2,
@@ -1000,6 +1000,126 @@
       "credsState": "missing",
       "docsState": "unknown",
       "docsUrl": null,
+      "merchant": null,
+      "inProd": false,
+      "prodVolume": null
+    },
+    {
+      "name": "paypal",
+      "tier": "sandbox_tested",
+      "cells": {
+        "cit": "met",
+        "mit": "met",
+        "manual_capture": "met",
+        "zero_auth": "met",
+        "void": "met",
+        "refunds": "met",
+        "refund_sync": "met",
+        "external_three_ds": "gap",
+        "webhooks_payment": "met",
+        "webhooks_refund": "met",
+        "ntid_mit": "met",
+        "chargeback_notify": "met",
+        "chargeback_evidence": "gap",
+        "three_ds": "met",
+        "auto_capture": "met",
+        "applepay_psp": "met",
+        "applepay_hs": "met",
+        "applepay_redirect": "met",
+        "applepay_sdk": "met",
+        "googlepay_psp": "met",
+        "googlepay_hs": "met",
+        "googlepay_redirect": "met",
+        "googlepay_sdk": "met"
+      },
+      "flows": [
+        "Authorize",
+        "Capture",
+        "ClientAuthenticationToken",
+        "CreateOrder",
+        "IncrementalAuthorization",
+        "PSync",
+        "PostAuthenticate",
+        "RSync",
+        "Refund",
+        "RepeatPayment",
+        "ServerAuthenticationToken",
+        "SetupMandate",
+        "VerifyWebhookSource",
+        "Void"
+      ],
+      "probe": {
+        "buildableFlows": 15,
+        "probedFlows": 35
+      },
+      "met": 12,
+      "gaps": 2,
+      "na": 0,
+      "scored": 14,
+      "effort": 13,
+      "pct": 86,
+      "credsState": "ready",
+      "docsState": "public",
+      "docsUrl": "https://developer.paypal.com/api/orders/v2",
+      "merchant": null,
+      "inProd": true,
+      "prodVolume": 19357
+    },
+    {
+      "name": "elavon_pg",
+      "tier": "alpha",
+      "cells": {
+        "cit": "met",
+        "mit": "met",
+        "manual_capture": "met",
+        "zero_auth": "met",
+        "void": "met",
+        "refunds": "met",
+        "refund_sync": "met",
+        "external_three_ds": "met",
+        "webhooks_payment": "met",
+        "webhooks_refund": "met",
+        "ntid_mit": "gap",
+        "chargeback_notify": "gap",
+        "chargeback_evidence": "na",
+        "three_ds": "met",
+        "auto_capture": "met",
+        "applepay_psp": "met",
+        "applepay_hs": "met",
+        "applepay_redirect": "unknown",
+        "applepay_sdk": "unknown",
+        "googlepay_psp": "met",
+        "googlepay_hs": "met",
+        "googlepay_redirect": "unknown",
+        "googlepay_sdk": "unknown"
+      },
+      "flows": [
+        "Authorize",
+        "Capture",
+        "CreateConnectorCustomer",
+        "CreateOrder",
+        "PSync",
+        "PaymentMethodToken",
+        "PreAuthenticate",
+        "RSync",
+        "Refund",
+        "RepeatPayment",
+        "SetupMandate",
+        "Void"
+      ],
+      "probe": {
+        "buildableFlows": 13,
+        "probedFlows": 35
+      },
+      "met": 11,
+      "gaps": 2,
+      "na": 1,
+      "scored": 13,
+      "effort": 8,
+      "pct": 85,
+      "credsState": "missing",
+      "docsState": "public",
+      "docsUrl": "https://developer.elavon.com/products/elavon-payment-gateway/v1/api-reference",
       "merchant": null,
       "inProd": false,
       "prodVolume": null
@@ -1046,7 +1166,7 @@
       ],
       "probe": {
         "buildableFlows": 12,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 11,
       "gaps": 3,
@@ -1103,7 +1223,7 @@
       ],
       "probe": {
         "buildableFlows": 14,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 11,
       "gaps": 3,
@@ -1117,66 +1237,6 @@
       "merchant": null,
       "inProd": false,
       "prodVolume": null
-    },
-    {
-      "name": "paypal",
-      "tier": "sandbox_tested",
-      "cells": {
-        "cit": "met",
-        "mit": "met",
-        "manual_capture": "met",
-        "zero_auth": "met",
-        "void": "met",
-        "refunds": "met",
-        "refund_sync": "met",
-        "external_three_ds": "gap",
-        "webhooks_payment": "met",
-        "webhooks_refund": "met",
-        "ntid_mit": "gap",
-        "chargeback_notify": "met",
-        "chargeback_evidence": "gap",
-        "three_ds": "met",
-        "auto_capture": "met",
-        "applepay_psp": "met",
-        "applepay_hs": "met",
-        "applepay_redirect": "met",
-        "applepay_sdk": "met",
-        "googlepay_psp": "met",
-        "googlepay_hs": "met",
-        "googlepay_redirect": "met",
-        "googlepay_sdk": "met"
-      },
-      "flows": [
-        "Authorize",
-        "Capture",
-        "ClientAuthenticationToken",
-        "CreateOrder",
-        "PSync",
-        "PostAuthenticate",
-        "RSync",
-        "Refund",
-        "RepeatPayment",
-        "ServerAuthenticationToken",
-        "SetupMandate",
-        "VerifyWebhookSource",
-        "Void"
-      ],
-      "probe": {
-        "buildableFlows": 14,
-        "probedFlows": 34
-      },
-      "met": 11,
-      "gaps": 3,
-      "na": 0,
-      "scored": 14,
-      "effort": 16,
-      "pct": 79,
-      "credsState": "ready",
-      "docsState": "public",
-      "docsUrl": "https://developer.paypal.com/api/orders/v2",
-      "merchant": null,
-      "inProd": true,
-      "prodVolume": 19357
     },
     {
       "name": "barclaycard",
@@ -1221,7 +1281,7 @@
       ],
       "probe": {
         "buildableFlows": 12,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 10,
       "gaps": 3,
@@ -1277,7 +1337,7 @@
       ],
       "probe": {
         "buildableFlows": 12,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 10,
       "gaps": 3,
@@ -1332,7 +1392,7 @@
       ],
       "probe": {
         "buildableFlows": 11,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 10,
       "gaps": 3,
@@ -1387,7 +1447,7 @@
       ],
       "probe": {
         "buildableFlows": 9,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 8,
       "gaps": 3,
@@ -1403,8 +1463,8 @@
       "prodVolume": 4465
     },
     {
-      "name": "elavon_pg",
-      "tier": "alpha",
+      "name": "moneris",
+      "tier": "sandbox_tested",
       "cells": {
         "cit": "met",
         "mit": "met",
@@ -1433,20 +1493,21 @@
       "flows": [
         "Authorize",
         "Capture",
-        "CreateConnectorCustomer",
-        "CreateOrder",
+        "IncrementalAuthorization",
         "PSync",
-        "PaymentMethodToken",
+        "PostAuthenticate",
         "PreAuthenticate",
         "RSync",
         "Refund",
         "RepeatPayment",
+        "ServerAuthenticationToken",
         "SetupMandate",
-        "Void"
+        "Void",
+        "VoidPC"
       ],
       "probe": {
-        "buildableFlows": 8,
-        "probedFlows": 34
+        "buildableFlows": 13,
+        "probedFlows": 35
       },
       "met": 9,
       "gaps": 4,
@@ -1454,12 +1515,70 @@
       "scored": 13,
       "effort": 11,
       "pct": 69,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
-      "docsUrl": "https://developer.elavon.com/products/elavon-payment-gateway/v1/api-reference",
+      "docsUrl": "https://developer.moneris.com/moneris-api/docs/getting-started-guide",
       "merchant": null,
       "inProd": false,
       "prodVolume": null
+    },
+    {
+      "name": "fiservcommercehub",
+      "tier": "alpha",
+      "cells": {
+        "cit": "met",
+        "mit": "met",
+        "manual_capture": "met",
+        "zero_auth": "met",
+        "void": "met",
+        "refunds": "met",
+        "refund_sync": "met",
+        "external_three_ds": "met",
+        "webhooks_payment": "gap",
+        "webhooks_refund": "gap",
+        "ntid_mit": "met",
+        "chargeback_notify": "gap",
+        "chargeback_evidence": "na",
+        "three_ds": "gap",
+        "auto_capture": "met",
+        "applepay_psp": "met",
+        "applepay_hs": "met",
+        "applepay_redirect": "unknown",
+        "applepay_sdk": "unknown",
+        "googlepay_psp": "met",
+        "googlepay_hs": "met",
+        "googlepay_redirect": "unknown",
+        "googlepay_sdk": "unknown"
+      },
+      "flows": [
+        "Authorize",
+        "Capture",
+        "IncrementalAuthorization",
+        "PSync",
+        "RSync",
+        "Refund",
+        "RepeatPayment",
+        "ServerAuthenticationToken",
+        "SetupMandate",
+        "Void",
+        "VoidPC"
+      ],
+      "probe": {
+        "buildableFlows": 11,
+        "probedFlows": 35
+      },
+      "met": 9,
+      "gaps": 4,
+      "na": 1,
+      "scored": 13,
+      "effort": 13,
+      "pct": 69,
+      "credsState": "missing",
+      "docsState": "public",
+      "docsUrl": "https://developer.fiserv.com/product/CommerceHub/apis?branch=active",
+      "merchant": null,
+      "inProd": true,
+      "prodVolume": 346369
     },
     {
       "name": "peachpayments",
@@ -1501,7 +1620,7 @@
       ],
       "probe": {
         "buildableFlows": 10,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 9,
       "gaps": 4,
@@ -1559,7 +1678,7 @@
       ],
       "probe": {
         "buildableFlows": 10,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 9,
       "gaps": 5,
@@ -1616,7 +1735,7 @@
       ],
       "probe": {
         "buildableFlows": 9,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 9,
       "gaps": 5,
@@ -1674,7 +1793,7 @@
       ],
       "probe": {
         "buildableFlows": 11,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 9,
       "gaps": 5,
@@ -1729,7 +1848,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 9,
       "gaps": 5,
@@ -1786,7 +1905,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 9,
       "gaps": 5,
@@ -1845,7 +1964,7 @@
       ],
       "probe": {
         "buildableFlows": 15,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 9,
       "gaps": 5,
@@ -1856,64 +1975,6 @@
       "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://developer.globalpayments.com/api/getting-started",
-      "merchant": null,
-      "inProd": false,
-      "prodVolume": null
-    },
-    {
-      "name": "moneris",
-      "tier": "sandbox_tested",
-      "cells": {
-        "cit": "met",
-        "mit": "met",
-        "manual_capture": "met",
-        "zero_auth": "gap",
-        "void": "met",
-        "refunds": "met",
-        "refund_sync": "met",
-        "external_three_ds": "met",
-        "webhooks_payment": "gap",
-        "webhooks_refund": "gap",
-        "ntid_mit": "gap",
-        "chargeback_notify": "gap",
-        "chargeback_evidence": "na",
-        "three_ds": "met",
-        "auto_capture": "met",
-        "applepay_psp": "met",
-        "applepay_hs": "met",
-        "applepay_redirect": "unknown",
-        "applepay_sdk": "unknown",
-        "googlepay_psp": "met",
-        "googlepay_hs": "met",
-        "googlepay_redirect": "unknown",
-        "googlepay_sdk": "unknown"
-      },
-      "flows": [
-        "Authorize",
-        "Capture",
-        "IncrementalAuthorization",
-        "PSync",
-        "PostAuthenticate",
-        "PreAuthenticate",
-        "RSync",
-        "Refund",
-        "RepeatPayment",
-        "ServerAuthenticationToken",
-        "Void"
-      ],
-      "probe": {
-        "buildableFlows": 10,
-        "probedFlows": 34
-      },
-      "met": 8,
-      "gaps": 5,
-      "na": 1,
-      "scored": 13,
-      "effort": 14,
-      "pct": 62,
-      "credsState": "ready",
-      "docsState": "public",
-      "docsUrl": "https://developer.moneris.com/moneris-api/docs/getting-started-guide",
       "merchant": null,
       "inProd": false,
       "prodVolume": null
@@ -1961,7 +2022,7 @@
       ],
       "probe": {
         "buildableFlows": 9,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 8,
       "gaps": 5,
@@ -1975,64 +2036,6 @@
       "merchant": null,
       "inProd": false,
       "prodVolume": null
-    },
-    {
-      "name": "fiservcommercehub",
-      "tier": "alpha",
-      "cells": {
-        "cit": "met",
-        "mit": "met",
-        "manual_capture": "met",
-        "zero_auth": "met",
-        "void": "met",
-        "refunds": "met",
-        "refund_sync": "met",
-        "external_three_ds": "met",
-        "webhooks_payment": "gap",
-        "webhooks_refund": "gap",
-        "ntid_mit": "gap",
-        "chargeback_notify": "gap",
-        "chargeback_evidence": "na",
-        "three_ds": "gap",
-        "auto_capture": "met",
-        "applepay_psp": "met",
-        "applepay_hs": "met",
-        "applepay_redirect": "unknown",
-        "applepay_sdk": "unknown",
-        "googlepay_psp": "met",
-        "googlepay_hs": "met",
-        "googlepay_redirect": "unknown",
-        "googlepay_sdk": "unknown"
-      },
-      "flows": [
-        "Authorize",
-        "Capture",
-        "IncrementalAuthorization",
-        "PSync",
-        "RSync",
-        "Refund",
-        "RepeatPayment",
-        "ServerAuthenticationToken",
-        "SetupMandate",
-        "Void",
-        "VoidPC"
-      ],
-      "probe": {
-        "buildableFlows": 9,
-        "probedFlows": 34
-      },
-      "met": 8,
-      "gaps": 5,
-      "na": 1,
-      "scored": 13,
-      "effort": 16,
-      "pct": 62,
-      "credsState": "missing",
-      "docsState": "public",
-      "docsUrl": "https://developer.fiserv.com/product/CommerceHub/apis?branch=active",
-      "merchant": null,
-      "inProd": true,
-      "prodVolume": 346369
     },
     {
       "name": "worldpay",
@@ -2076,7 +2079,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 8,
       "gaps": 5,
@@ -2131,7 +2134,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 8,
       "gaps": 5,
@@ -2185,7 +2188,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 8,
       "gaps": 5,
@@ -2243,7 +2246,7 @@
       ],
       "probe": {
         "buildableFlows": 13,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 8,
       "gaps": 6,
@@ -2301,7 +2304,7 @@
       ],
       "probe": {
         "buildableFlows": 14,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 8,
       "gaps": 6,
@@ -2356,7 +2359,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 8,
       "gaps": 6,
@@ -2410,7 +2413,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -2468,7 +2471,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -2524,7 +2527,7 @@
       ],
       "probe": {
         "buildableFlows": 4,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -2579,7 +2582,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -2635,7 +2638,7 @@
       ],
       "probe": {
         "buildableFlows": 9,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -2692,7 +2695,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -2703,6 +2706,63 @@
       "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://docs.frisbii.com/",
+      "merchant": null,
+      "inProd": false,
+      "prodVolume": null
+    },
+    {
+      "name": "elavon",
+      "tier": "sandbox_tested",
+      "cells": {
+        "cit": "met",
+        "mit": "met",
+        "manual_capture": "met",
+        "zero_auth": "met",
+        "void": "met",
+        "refunds": "met",
+        "refund_sync": "met",
+        "external_three_ds": "gap",
+        "webhooks_payment": "gap",
+        "webhooks_refund": "gap",
+        "ntid_mit": "gap",
+        "chargeback_notify": "gap",
+        "chargeback_evidence": "na",
+        "three_ds": "gap",
+        "auto_capture": "gap",
+        "applepay_psp": "unknown",
+        "applepay_hs": "unknown",
+        "applepay_redirect": "unknown",
+        "applepay_sdk": "unknown",
+        "googlepay_psp": "unknown",
+        "googlepay_hs": "unknown",
+        "googlepay_redirect": "unknown",
+        "googlepay_sdk": "unknown"
+      },
+      "flows": [
+        "Authorize",
+        "Capture",
+        "IncrementalAuthorization",
+        "PSync",
+        "RSync",
+        "Refund",
+        "RepeatPayment",
+        "SetupMandate",
+        "Void",
+        "VoidPC"
+      ],
+      "probe": {
+        "buildableFlows": 11,
+        "probedFlows": 35
+      },
+      "met": 7,
+      "gaps": 6,
+      "na": 1,
+      "scored": 13,
+      "effort": 24,
+      "pct": 54,
+      "credsState": "ready",
+      "docsState": "public",
+      "docsUrl": "https://developer.elavon.com/products/xml-api/v1/overview",
       "merchant": null,
       "inProd": false,
       "prodVolume": null
@@ -2747,7 +2807,7 @@
       ],
       "probe": {
         "buildableFlows": 9,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -2803,7 +2863,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -2858,7 +2918,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -2915,7 +2975,7 @@
       ],
       "probe": {
         "buildableFlows": 13,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -2972,7 +3032,7 @@
       ],
       "probe": {
         "buildableFlows": 9,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -3028,7 +3088,7 @@
       ],
       "probe": {
         "buildableFlows": 10,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -3082,7 +3142,7 @@
       ],
       "probe": {
         "buildableFlows": 10,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -3136,7 +3196,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 6,
@@ -3190,7 +3250,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 6,
@@ -3242,7 +3302,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 6,
@@ -3300,7 +3360,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 7,
@@ -3355,7 +3415,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 7,
@@ -3410,7 +3470,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 7,
@@ -3466,7 +3526,7 @@
       ],
       "probe": {
         "buildableFlows": 9,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 7,
       "gaps": 7,
@@ -3521,7 +3581,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 7,
@@ -3575,7 +3635,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 7,
@@ -3629,7 +3689,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 7,
@@ -3683,7 +3743,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 7,
@@ -3737,7 +3797,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 7,
@@ -3790,7 +3850,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 7,
@@ -3844,7 +3904,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 7,
@@ -3897,7 +3957,7 @@
       ],
       "probe": {
         "buildableFlows": 4,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 6,
@@ -3948,7 +4008,7 @@
       ],
       "probe": {
         "buildableFlows": 0,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 3,
       "gaps": 4,
@@ -4001,7 +4061,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 8,
@@ -4054,7 +4114,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 8,
@@ -4109,7 +4169,7 @@
       ],
       "probe": {
         "buildableFlows": 9,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 6,
       "gaps": 8,
@@ -4163,7 +4223,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 7,
@@ -4216,7 +4276,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 7,
@@ -4230,59 +4290,6 @@
       "merchant": null,
       "inProd": true,
       "prodVolume": 1
-    },
-    {
-      "name": "elavon",
-      "tier": "sandbox_tested",
-      "cells": {
-        "cit": "met",
-        "mit": "met",
-        "manual_capture": "met",
-        "zero_auth": "gap",
-        "void": "gap",
-        "refunds": "met",
-        "refund_sync": "met",
-        "external_three_ds": "gap",
-        "webhooks_payment": "gap",
-        "webhooks_refund": "gap",
-        "ntid_mit": "gap",
-        "chargeback_notify": "gap",
-        "chargeback_evidence": "na",
-        "three_ds": "gap",
-        "auto_capture": "gap",
-        "applepay_psp": "unknown",
-        "applepay_hs": "unknown",
-        "applepay_redirect": "unknown",
-        "applepay_sdk": "unknown",
-        "googlepay_psp": "unknown",
-        "googlepay_hs": "unknown",
-        "googlepay_redirect": "unknown",
-        "googlepay_sdk": "unknown"
-      },
-      "flows": [
-        "Authorize",
-        "Capture",
-        "PSync",
-        "RSync",
-        "Refund",
-        "RepeatPayment"
-      ],
-      "probe": {
-        "buildableFlows": 6,
-        "probedFlows": 34
-      },
-      "met": 5,
-      "gaps": 8,
-      "na": 1,
-      "scored": 13,
-      "effort": 28,
-      "pct": 38,
-      "credsState": "ready",
-      "docsState": "public",
-      "docsUrl": "https://developer.elavon.com/products/xml-api/v1/overview",
-      "merchant": null,
-      "inProd": false,
-      "prodVolume": null
     },
     {
       "name": "etisalat",
@@ -4321,7 +4328,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4374,7 +4381,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4426,7 +4433,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4479,7 +4486,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4533,7 +4540,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4586,7 +4593,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4639,7 +4646,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4692,7 +4699,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4746,7 +4753,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4799,7 +4806,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4853,7 +4860,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4908,7 +4915,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -4963,7 +4970,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -5016,7 +5023,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -5070,7 +5077,7 @@
       ],
       "probe": {
         "buildableFlows": 7,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -5124,7 +5131,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -5179,7 +5186,7 @@
       ],
       "probe": {
         "buildableFlows": 1,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -5196,7 +5203,7 @@
     },
     {
       "name": "twoc_twop_paco",
-      "tier": "no_docs",
+      "tier": "alpha",
       "cells": {
         "cit": "met",
         "mit": "gap",
@@ -5232,8 +5239,8 @@
         "VoidPC"
       ],
       "probe": {
-        "buildableFlows": 0,
-        "probedFlows": 34
+        "buildableFlows": 1,
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 8,
@@ -5284,7 +5291,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 9,
@@ -5336,7 +5343,7 @@
       ],
       "probe": {
         "buildableFlows": 8,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 9,
@@ -5389,7 +5396,7 @@
       ],
       "probe": {
         "buildableFlows": 10,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 9,
@@ -5443,7 +5450,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 9,
@@ -5496,7 +5503,7 @@
       ],
       "probe": {
         "buildableFlows": 3,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 9,
@@ -5550,7 +5557,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 9,
@@ -5603,7 +5610,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 5,
       "gaps": 9,
@@ -5654,7 +5661,7 @@
       ],
       "probe": {
         "buildableFlows": 4,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 4,
       "gaps": 8,
@@ -5703,7 +5710,7 @@
       ],
       "probe": {
         "buildableFlows": 2,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 4,
       "gaps": 9,
@@ -5755,7 +5762,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 4,
       "gaps": 9,
@@ -5804,7 +5811,7 @@
       ],
       "probe": {
         "buildableFlows": 3,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 2,
       "gaps": 5,
@@ -5856,7 +5863,7 @@
       ],
       "probe": {
         "buildableFlows": 4,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 4,
       "gaps": 10,
@@ -5907,7 +5914,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 4,
       "gaps": 10,
@@ -5958,7 +5965,7 @@
       ],
       "probe": {
         "buildableFlows": 2,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 4,
       "gaps": 10,
@@ -6011,7 +6018,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 4,
       "gaps": 10,
@@ -6063,7 +6070,7 @@
       ],
       "probe": {
         "buildableFlows": 4,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 3,
       "gaps": 8,
@@ -6115,7 +6122,7 @@
       ],
       "probe": {
         "buildableFlows": 6,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 3,
       "gaps": 10,
@@ -6169,7 +6176,7 @@
       ],
       "probe": {
         "buildableFlows": 1,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 2,
       "gaps": 7,
@@ -6219,7 +6226,7 @@
       ],
       "probe": {
         "buildableFlows": 2,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 2,
       "gaps": 7,
@@ -6271,7 +6278,7 @@
       ],
       "probe": {
         "buildableFlows": 1,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 3,
       "gaps": 11,
@@ -6322,7 +6329,7 @@
       ],
       "probe": {
         "buildableFlows": 0,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 3,
       "gaps": 11,
@@ -6373,7 +6380,7 @@
       ],
       "probe": {
         "buildableFlows": 3,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 3,
       "gaps": 11,
@@ -6424,7 +6431,7 @@
       ],
       "probe": {
         "buildableFlows": 4,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 3,
       "gaps": 11,
@@ -6476,7 +6483,7 @@
       ],
       "probe": {
         "buildableFlows": 5,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 3,
       "gaps": 11,
@@ -6525,7 +6532,7 @@
       ],
       "probe": {
         "buildableFlows": 2,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 2,
       "gaps": 9,
@@ -6573,7 +6580,7 @@
       ],
       "probe": {
         "buildableFlows": 2,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 2,
       "gaps": 9,
@@ -6622,7 +6629,7 @@
       ],
       "probe": {
         "buildableFlows": 3,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 2,
       "gaps": 9,
@@ -6673,7 +6680,7 @@
       ],
       "probe": {
         "buildableFlows": 3,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 2,
       "gaps": 9,
@@ -6721,7 +6728,7 @@
       ],
       "probe": {
         "buildableFlows": 2,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 2,
       "gaps": 10,
@@ -6770,7 +6777,7 @@
       ],
       "probe": {
         "buildableFlows": 3,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 2,
       "gaps": 10,
@@ -6819,7 +6826,7 @@
       ],
       "probe": {
         "buildableFlows": 3,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 2,
       "gaps": 11,
@@ -6868,7 +6875,7 @@
       ],
       "probe": {
         "buildableFlows": 1,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 1,
       "gaps": 10,
@@ -6917,7 +6924,7 @@
       ],
       "probe": {
         "buildableFlows": 1,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 1,
       "gaps": 10,
@@ -6967,7 +6974,7 @@
       ],
       "probe": {
         "buildableFlows": 2,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 1,
       "gaps": 13,
@@ -7015,7 +7022,7 @@
       ],
       "probe": {
         "buildableFlows": 1,
-        "probedFlows": 34
+        "probedFlows": 35
       },
       "met": 0,
       "gaps": 11,

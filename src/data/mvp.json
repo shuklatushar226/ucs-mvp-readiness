@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T19:10:21",
+  "generatedAt": "2026-11-30T19:13:13",
   "source": "UCS only (hyperswitch-prism). Scored from Rust source; the field probe is a secondary signal.",
   "provenance": {
     "path": "prism-catalog",
@@ -475,17 +475,17 @@
     },
     {
       "id": "repeat_cit",
-      "label": "Repeat CIT \u00b7 stored-credential flag",
-      "description": "A customer-present payment on a saved card: HS sends a plain Authorize with the vaulted card + CVC and is_stored_credential=true (it does NOT use RepeatPayment). The request is otherwise identical to a one-time payment, so the only connector-level difference is sending the stored-credential indicator \u2014 read (a field READ: tsys_transit only ever writes `is_stored_credential: None`) by a handful of connectors. Card only: wallet cryptograms are single-use. Best-effort: ignoring the flag still charges the card.",
+      "label": "Saved card - authorize",
+      "description": "A returning customer pays with a card saved earlier (a repeat customer-initiated payment). HS sends a plain Authorize with the vaulted card + CVC and is_stored_credential=true \u2014 not RepeatPayment, which is for merchant-initiated charges. The request is otherwise a one-time card payment, so the column checks the one thing that differs: does the connector READ is_stored_credential and send the network its stored-credential / card-on-file indicator (a field read: tsys_transit only ever writes `is_stored_credential: None`). Only a few connectors do. Card only: wallet cryptograms are single-use. Best-effort, not scored: a connector that ignores the flag still charges the saved card, without the stored-credential marking networks expect.",
       "weight": 1,
-      "short": "Repeat CIT",
+      "short": "Saved card authorize",
       "group": "mandate",
       "pms": [
         "card"
       ],
       "perPm": true,
       "covers": [
-        "REPEAT CIT (saved card)"
+        "SAVED CARD - AUTHORIZE"
       ],
       "signal": {
         "type": "all_of",
@@ -1095,7 +1095,7 @@
       ]
     },
     {
-      "label": "REPEAT CIT (saved card)",
+      "label": "SAVED CARD - AUTHORIZE",
       "all_of": [
         "repeat_cit"
       ]

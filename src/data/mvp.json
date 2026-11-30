@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-11-30T19:13:13",
+  "generatedAt": "2026-12-01T04:00:49",
   "source": "UCS only (hyperswitch-prism). Scored from Rust source; the field probe is a secondary signal.",
   "provenance": {
     "path": "prism-catalog",
     "branch": "main",
-    "commit": "3e46559",
+    "commit": "e2de2b6",
     "committedAt": "2026-11-30",
     "dirty": false
   },
@@ -11198,6 +11198,127 @@
       "prodVolume": null
     },
     {
+      "name": "travelhub",
+      "tier": "alpha",
+      "cells": {
+        "accepts": {
+          "card": "met",
+          "applepay": "met",
+          "googlepay": "connector"
+        },
+        "pay_auto": {
+          "card": "met",
+          "applepay": "met",
+          "googlepay": "connector"
+        },
+        "pay_manual": {
+          "card": "met",
+          "applepay": "met",
+          "googlepay": "connector"
+        },
+        "wallet_encrypted": {
+          "applepay": "met",
+          "googlepay": "connector"
+        },
+        "wallet_decrypted": {
+          "applepay": "met",
+          "googlepay": "connector"
+        },
+        "three_ds": {
+          "card": "met",
+          "googlepay": "connector"
+        },
+        "external_three_ds": {
+          "card": "met"
+        },
+        "cit_mandate": {
+          "card": "connector",
+          "applepay": "connector",
+          "googlepay": "connector"
+        },
+        "zero_auth_mandate": {
+          "card": "gap",
+          "applepay": "gap",
+          "googlepay": "connector"
+        },
+        "repeat_cit": {
+          "card": "gap"
+        },
+        "mit_cmi": {
+          "card": "gap",
+          "applepay": "gap",
+          "googlepay": "connector"
+        },
+        "mit_nti": {
+          "card": "gap",
+          "applepay": "gap",
+          "googlepay": "connector"
+        },
+        "mit_nt_nti": {
+          "card": "gap"
+        },
+        "partial_capture": {
+          "card": "met",
+          "applepay": "met",
+          "googlepay": "met"
+        },
+        "incremental_auth": {
+          "card": "gap",
+          "applepay": "gap",
+          "googlepay": "connector"
+        },
+        "void": {
+          "card": "met",
+          "applepay": "met",
+          "googlepay": "met"
+        },
+        "reversal": {
+          "card": "gap",
+          "applepay": "gap",
+          "googlepay": "gap"
+        },
+        "refund": {
+          "card": "met",
+          "applepay": "met",
+          "googlepay": "met"
+        },
+        "webhook": {
+          "card": "gap",
+          "applepay": "gap",
+          "googlepay": "gap"
+        },
+        "overcapture": {
+          "card": "connector",
+          "applepay": "connector",
+          "googlepay": "connector"
+        }
+      },
+      "flows": [
+        "Authorize",
+        "Capture",
+        "PSync",
+        "RSync",
+        "Refund",
+        "Void"
+      ],
+      "probe": {
+        "buildableFlows": 6,
+        "probedFlows": 35
+      },
+      "met": 11,
+      "gaps": 11,
+      "na": 0,
+      "scored": 22,
+      "effort": 35,
+      "pct": 50,
+      "credsState": "missing",
+      "docsState": "public",
+      "docsUrl": "https://docs.travel.worldline-solutions.com/travelHub/API-reference/index.html",
+      "merchant": null,
+      "inProd": false,
+      "prodVolume": null
+    },
+    {
       "name": "globalpayments_heartland",
       "tier": "sandbox_tested",
       "cells": {
@@ -12531,127 +12652,6 @@
       "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://developer.fiserv.com/catalog",
-      "merchant": null,
-      "inProd": false,
-      "prodVolume": null
-    },
-    {
-      "name": "travelhub",
-      "tier": "alpha",
-      "cells": {
-        "accepts": {
-          "card": "met",
-          "applepay": "met",
-          "googlepay": "connector"
-        },
-        "pay_auto": {
-          "card": "met",
-          "applepay": "met",
-          "googlepay": "connector"
-        },
-        "pay_manual": {
-          "card": "met",
-          "applepay": "met",
-          "googlepay": "connector"
-        },
-        "wallet_encrypted": {
-          "applepay": "met",
-          "googlepay": "connector"
-        },
-        "wallet_decrypted": {
-          "applepay": "met",
-          "googlepay": "connector"
-        },
-        "three_ds": {
-          "card": "gap",
-          "googlepay": "connector"
-        },
-        "external_three_ds": {
-          "card": "met"
-        },
-        "cit_mandate": {
-          "card": "connector",
-          "applepay": "connector",
-          "googlepay": "connector"
-        },
-        "zero_auth_mandate": {
-          "card": "gap",
-          "applepay": "gap",
-          "googlepay": "connector"
-        },
-        "repeat_cit": {
-          "card": "gap"
-        },
-        "mit_cmi": {
-          "card": "gap",
-          "applepay": "gap",
-          "googlepay": "connector"
-        },
-        "mit_nti": {
-          "card": "gap",
-          "applepay": "gap",
-          "googlepay": "connector"
-        },
-        "mit_nt_nti": {
-          "card": "gap"
-        },
-        "partial_capture": {
-          "card": "met",
-          "applepay": "met",
-          "googlepay": "met"
-        },
-        "incremental_auth": {
-          "card": "gap",
-          "applepay": "gap",
-          "googlepay": "connector"
-        },
-        "void": {
-          "card": "met",
-          "applepay": "met",
-          "googlepay": "met"
-        },
-        "reversal": {
-          "card": "gap",
-          "applepay": "gap",
-          "googlepay": "gap"
-        },
-        "refund": {
-          "card": "met",
-          "applepay": "met",
-          "googlepay": "met"
-        },
-        "webhook": {
-          "card": "gap",
-          "applepay": "gap",
-          "googlepay": "gap"
-        },
-        "overcapture": {
-          "card": "connector",
-          "applepay": "connector",
-          "googlepay": "connector"
-        }
-      },
-      "flows": [
-        "Authorize",
-        "Capture",
-        "PSync",
-        "RSync",
-        "Refund",
-        "Void"
-      ],
-      "probe": {
-        "buildableFlows": 5,
-        "probedFlows": 35
-      },
-      "met": 10,
-      "gaps": 12,
-      "na": 0,
-      "scored": 22,
-      "effort": 40,
-      "pct": 45,
-      "credsState": "missing",
-      "docsState": "public",
-      "docsUrl": "https://docs.travel.worldline-solutions.com/travelHub/API-reference/index.html",
       "merchant": null,
       "inProd": false,
       "prodVolume": null

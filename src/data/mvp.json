@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T11:47:05",
+  "generatedAt": "2026-12-01T12:40:44",
   "source": "UCS only (hyperswitch-prism). Scored from Rust source; the field probe is a secondary signal.",
   "provenance": {
     "path": "prism-catalog",
@@ -6059,7 +6059,7 @@
     },
     {
       "name": "ecommpay",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "met",
@@ -6173,7 +6173,7 @@
       "scored": 32,
       "effort": 23,
       "pct": 75,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "unknown",
       "docsUrl": null,
       "merchant": null,
@@ -6182,7 +6182,7 @@
     },
     {
       "name": "worldpayraft",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "met",
@@ -6297,7 +6297,7 @@
       "scored": 31,
       "effort": 22,
       "pct": 74,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://docs.worldpay.com/apis/native-raft/tokenization/api-specification",
       "merchant": null,
@@ -6306,7 +6306,7 @@
     },
     {
       "name": "elavon_pg",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "met",
@@ -6424,7 +6424,7 @@
       "scored": 29,
       "effort": 23,
       "pct": 72,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://developer.elavon.com/products/elavon-payment-gateway/v1/api-reference",
       "merchant": null,
@@ -10591,7 +10591,7 @@
     },
     {
       "name": "payconex",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "met",
@@ -10703,7 +10703,7 @@
       "scored": 10,
       "effort": 16,
       "pct": 50,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://developers.bluefin.com/payconex/docs/qsapi-transaction",
       "merchant": null,

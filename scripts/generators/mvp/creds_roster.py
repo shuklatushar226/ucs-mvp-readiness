@@ -25,23 +25,35 @@ SECRETISH = re.compile(
 )
 
 
+# Siblings that describe a connector account without being a credential.
+NOT_CREDS = ("metadata", "connector_wallets_details", "connector_webhook_details")
+
+
 def has_creds(entry) -> bool:
     """True when the entry actually carries credentials.
 
-    A bare {} is a placeholder, not a credential (datatrans, jpmorgan). Multi
-    account entries nest under connector_1/connector_2; one non-empty account is
-    enough. Presence is the whole test — the operator's rule is that holding
+    Every shape a creds file uses counts: HyperSwitch's `connector_account_details`
+    wrapper, multi-account `connector_1`/`connector_2`..., the flat proto-native
+    form UCS reads, and hybrids that keep the values BESIDE an empty wrapper
+    (datatrans, jpmorgan: `{"connector_account_details": {}, "merchant_id": ..}`).
+    An empty wrapper on its own is a placeholder, and metadata is not a
+    credential. Presence is the whole test — the operator's rule is that holding
     creds means the connector works, so nothing here validates their shape.
     """
     if not isinstance(entry, dict) or not entry:
         return False
-    accounts = [v for k, v in entry.items() if k.startswith("connector_")] or [entry]
+    accounts = [v for k, v in entry.items() if re.fullmatch(r"connector_\d+", k)] or [entry]
     for acct in accounts:
         if not isinstance(acct, dict):
             continue
-        inner = acct.get("connector_account_details", acct)
-        if isinstance(inner, dict) and any(k for k in inner if not k.startswith("_")):
-            return True
+        for k, v in acct.items():
+            if k.startswith("_") or k in NOT_CREDS:
+                continue
+            if k == "connector_account_details":
+                if isinstance(v, dict) and any(not kk.startswith("_") for kk in v):
+                    return True
+            elif v not in (None, "", {}, []):
+                return True
     return False
 
 

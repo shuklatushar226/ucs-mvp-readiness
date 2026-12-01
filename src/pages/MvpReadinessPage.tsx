@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { SidebarLayout } from "../components/NavigationSidebar";
+import { ConnectorFilter } from "../components/ConnectorFilter";
 import { CELL_STYLE, Legend, NOT_APPLICABLE, ProgressBar, StatCard, TierBadge } from "../components/mvp/primitives";
 import { T } from "../theme";
 import type { MvpCapability, MvpCellState, MvpConnector, MvpPaymentMethod } from "../types/mvp";
 import { useMvpData } from "../lib/useMvpData";
+import { CONNECTOR_OPTIONS, useConnectorScope } from "../lib/connectorScope";
 import {
   ACCEPT_CELL,
   ALL_PMS,
@@ -98,22 +100,32 @@ export function MvpReadinessPage() {
   const [tier, setTier] = useState<string>("all");
   const [pm, setPm] = useState<MvpPaymentMethod>("card");
   const [selected, setSelected] = useState<string | null>(null);
+  const scope = useConnectorScope();
 
-  const { capabilities, connectors } = DATA;
+  const { capabilities, connectors: fleet } = DATA;
+  // The connectors this page is about: all of them, or the ones picked in the
+  // connector filter. Unlike the search box, which only narrows the table, the
+  // pick scopes the whole page, so the stat cards and chip counts describe the
+  // same rows the table shows.
+  const connectors = useMemo(() => fleet.filter((c) => scope.inScope(c.name)), [fleet, scope.inScope]);
   // The acceptance gate is data, not a column.
   const columns = useMemo(() => columnsOf(capabilities), [capabilities]);
   const pmInfo = DATA.paymentMethods?.length ? DATA.paymentMethods : ALL_PMS.map((id) => ({ id, label: id }));
   const pmLabel = (id: MvpPaymentMethod) => pmInfo.find((p) => p.id === id)?.label ?? id;
   const groupLabel = (id?: string) => DATA.groups?.find((g) => g.id === id)?.label ?? id ?? "";
 
-  /** Every connector's score for every payment method, computed once. */
+  /**
+   * Every connector's score for every payment method, computed once — over
+   * the whole fleet, not the filtered set: the drawer can stay open on a
+   * connector the filter has since hidden, and it reads its score from here.
+   */
   const scores = useMemo(() => {
     const m = new Map<string, Record<MvpPaymentMethod, PmScore>>();
-    for (const c of connectors) {
+    for (const c of fleet) {
       m.set(c.name, Object.fromEntries(ALL_PMS.map((p) => [p, pmScore(c, capabilities, p)])) as Record<MvpPaymentMethod, PmScore>);
     }
     return m;
-  }, [connectors, capabilities]);
+  }, [fleet, capabilities]);
   const scoreOf = (c: MvpConnector) => scores.get(c.name)![pm];
 
   /** Columns for the selected payment method, and their header groups. */
@@ -143,14 +155,14 @@ export function MvpReadinessPage() {
    * opposite of true.
    */
   const pipelineRows = useMemo(
-    () => (DATA.pipeline ?? []).map((p) => ({
+    () => (DATA.pipeline ?? []).filter((p) => scope.inScope(p.name)).map((p) => ({
       name: p.name, tier: "alpha" as const, cells: {} as MvpConnector["cells"],
       flows: [], probe: null, met: 0, gaps: 0, na: 0, scored: 0, effort: 0, pct: 0,
       credsState: p.credsState, docsState: p.docsState, docsUrl: p.docsUrl,
       merchant: p.merchant, inProd: false, prodVolume: null,
       notBuilt: true,
     })),
-    [DATA.pipeline],
+    [DATA.pipeline, scope.inScope],
   );
 
   const rows = useMemo(() => {
@@ -207,7 +219,7 @@ export function MvpReadinessPage() {
     return (["met", "gap", "connector", "na"] as const).filter((st) => seen.has(st));
   }, [connectors, visibleCaps, pm]);
 
-  const detail = selected ? connectors.find((c) => c.name === selected) ?? null : null;
+  const detail = selected ? fleet.find((c) => c.name === selected) ?? null : null;
   const scoredCols = visibleCaps.filter((c) => isScored(c, pm)).length;
 
   return (
@@ -246,13 +258,13 @@ export function MvpReadinessPage() {
           <div>
             <h1 style={{ margin: 0, fontSize: 23, fontWeight: 700, letterSpacing: T.tight, color: T.text }}>MVP Readiness</h1>
             <span style={{ fontSize: 12, color: T.textMuted }}>
-              {connectors.length} connectors × {columns.length} capabilities × {pmInfo.length} payment methods ·{" "}
+              {fleet.length} connectors × {columns.length} capabilities × {pmInfo.length} payment methods ·{" "}
               {DATA.checklist?.length ?? 0} checklist fields · derived from UCS Rust source
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <Link
-              to="/mvp/metrics"
+              to={{ pathname: "/mvp/metrics", search: scope.search }}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -272,6 +284,7 @@ export function MvpReadinessPage() {
               </svg>
               Metrics
             </Link>
+            <ConnectorFilter options={CONNECTOR_OPTIONS} selected={scope.selected} onChange={scope.setSelected} align="right" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}

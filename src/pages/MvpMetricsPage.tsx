@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { SidebarLayout } from "../components/NavigationSidebar";
+import { ConnectorFilter } from "../components/ConnectorFilter";
 import { BarRow, Donut, Panel, StatCard } from "../components/mvp/primitives";
 import { T } from "../theme";
 import type { MvpData, MvpPaymentMethod } from "../types/mvp";
 import { useMvpData } from "../lib/useMvpData";
+import { CONNECTOR_OPTIONS, useConnectorScope } from "../lib/connectorScope";
 import { ALL_PMS, appliesTo, cellOf, columnsOf, isScored, pmScore, supportQuestions } from "../lib/scoring";
 
 const BUCKETS = [
@@ -66,7 +68,11 @@ function LeaderRow({ name, value, unit, title, max, color }: {
 
 export function MvpMetricsPage() {
   const { data: DATA } = useMvpData();
-  const { capabilities, connectors } = DATA;
+  const { capabilities, connectors: fleet } = DATA;
+  // Every number on this page is over the connectors picked in the connector
+  // filter, or over all of them when nothing is picked.
+  const scope = useConnectorScope();
+  const connectors = useMemo(() => fleet.filter((c) => scope.inScope(c.name)), [fleet, scope.inScope]);
   const [pm, setPm] = useState<MvpPaymentMethod>("card");
   const pmInfo = DATA.paymentMethods?.length ? DATA.paymentMethods : ALL_PMS.map((id) => ({ id, label: id }));
   const pmLabel = (id: MvpPaymentMethod) => pmInfo.find((p) => p.id === id)?.label ?? id;
@@ -142,6 +148,7 @@ export function MvpMetricsPage() {
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <ConnectorFilter options={CONNECTOR_OPTIONS} selected={scope.selected} onChange={scope.setSelected} align="right" />
             <div role="tablist" style={{ display: "inline-flex", border: `1px solid ${T.border}`, borderRadius: 8, overflow: "hidden" }}>
               {pmInfo.map((p, i) => (
                 <button
@@ -161,7 +168,7 @@ export function MvpMetricsPage() {
                 </button>
               ))}
             </div>
-            <Link to="/mvp" style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, fontWeight: 600, color: T.accent, textDecoration: "none", border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 14px", background: T.bgElev }}>
+            <Link to={{ pathname: "/mvp", search: scope.search }} style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, fontWeight: 600, color: T.accent, textDecoration: "none", border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 14px", background: T.bgElev }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden>
                 <rect x="3" y="3" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="2" />
                 <rect x="14" y="3" width="7" height="7" rx="1.6" stroke="currentColor" strokeWidth="2" />

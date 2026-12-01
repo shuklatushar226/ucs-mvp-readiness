@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { T } from "../theme";
 import mvpData from "../data/mvp.json";
+import { parseScope, scopeSearch } from "../lib/connectorScope";
 
 // mvp.json (~100 KB) rather than connectors.json (1,657 KB): the shared layout
 // pulled the larger file into every route just to print two integers.
@@ -52,6 +53,8 @@ const NAV_ITEMS: NavItem[] = [
 export function NavigationSidebar() {
   const location = useLocation();
   const currentPath = location.pathname;
+  // The connector filter travels with you: every page reads the same parameter.
+  const carry = scopeSearch(parseScope(location.search));
 
   // The nav entry that owns the current route: an exact match, else the longest
   // path the route sits under. Without the "longest" rule, /mvp/metrics would
@@ -111,7 +114,7 @@ export function NavigationSidebar() {
           return (
             <Link
               key={item.id}
-              to={item.path}
+              to={{ pathname: item.path, search: carry }}
               style={{
                 display: "flex",
                 alignItems: "center",

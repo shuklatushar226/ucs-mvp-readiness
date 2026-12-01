@@ -9,6 +9,13 @@ derived from Rust source and rebuilt daily.
   Apple Pay, Google Pay), each row tiered by whether we hold credentials
 - `/mvp/metrics` — numeric rollup, per payment method
 
+Every page has a **connector filter** (the dropdown in the page header): tick one
+or more connectors and the whole page narrows to them — stat cards, chip counts
+and tables, not just the rows. The pick lives in the URL
+(`/mvp?connectors=adyen,stripe`), so a filtered view can be shared as a link, and
+the sidebar carries it from page to page. The search box still only narrows the
+table, inside whatever the filter picked.
+
 ## The columns
 
 The 19 columns are the 24-field MVP checklist with every merge the code forces:

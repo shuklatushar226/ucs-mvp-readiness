@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { SidebarLayout } from "../components/NavigationSidebar";
+import { ConnectorFilter } from "../components/ConnectorFilter";
 import { Panel, StatCard } from "../components/mvp/primitives";
 import { T } from "../theme";
 import type { MvpConnector } from "../types/mvp";
 import { useMvpData } from "../lib/useMvpData";
+import { CONNECTOR_OPTIONS, useConnectorScope } from "../lib/connectorScope";
 import tracker from "../data/tracker.json";
 
 /**
@@ -82,10 +84,13 @@ const chip = (active: boolean): React.CSSProperties => ({
 
 export function ConnectorReadinessPage() {
   const { data: DATA } = useMvpData();
-  const { connectors } = DATA;
+  const { connectors: fleet } = DATA;
+  // The connector filter scopes the whole page, stat cards included.
+  const scope = useConnectorScope();
+  const connectors = useMemo(() => fleet.filter((c) => scope.inScope(c.name)), [fleet, scope.inScope]);
   // Wanted by merchants, not yet in prism. Its own array because these rows
   // have no cells, flows or score to show in the matrix.
-  const pipeline = DATA.pipeline ?? [];
+  const pipeline = useMemo(() => (DATA.pipeline ?? []).filter((p) => scope.inScope(p.name)), [DATA.pipeline, scope.inScope]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Blocker | "all" | "prod">("all");
 
@@ -95,13 +100,15 @@ export function ConnectorReadinessPage() {
    * Flow columns come from the fleet itself rather than a hardcoded list, so a
    * flow added to prism shows up here without anyone editing this file.
    * Ordered by how many connectors implement it — the common flows read left to
-   * right, the long tail trails off.
+   * right, the long tail trails off. Counted over the whole fleet, not the
+   * filtered set: the flows a picked connector LACKS are the point, and they
+   * would vanish if only its own flows made columns.
    */
   const flows = useMemo(() => {
     const n = new Map<string, number>();
-    connectors.forEach((c) => c.flows.forEach((f) => n.set(f, (n.get(f) ?? 0) + 1)));
+    fleet.forEach((c) => c.flows.forEach((f) => n.set(f, (n.get(f) ?? 0) + 1)));
     return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([f]) => f);
-  }, [connectors]);
+  }, [fleet]);
 
   /** Implemented and pipeline connectors in one list, so they share a table. */
   const allRows = useMemo<Row[]>(() => [
@@ -143,7 +150,7 @@ export function ConnectorReadinessPage() {
     const withPr = connectors.filter((c) => prs.has(c.name.toLowerCase())).length;
     const prod = connectors.filter((c) => c.inProd).length;
     return { ...by, withPr, prod };
-  }, [connectors, prs]);
+  }, [connectors, pipeline, prs]);
 
   return (
     <SidebarLayout>
@@ -168,6 +175,7 @@ export function ConnectorReadinessPage() {
         </div>
 
         <div style={{ display: "flex", gap: 8, alignItems: "center", margin: "18px 0 10px", flexWrap: "wrap" }}>
+          <ConnectorFilter options={CONNECTOR_OPTIONS} selected={scope.selected} onChange={scope.setSelected} />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}

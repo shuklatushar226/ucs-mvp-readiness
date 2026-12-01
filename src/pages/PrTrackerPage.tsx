@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { SidebarLayout } from "../components/NavigationSidebar";
+import { ConnectorFilter } from "../components/ConnectorFilter";
 import { Panel, StatCard } from "../components/mvp/primitives";
+import { CONNECTOR_OPTIONS, useConnectorScope } from "../lib/connectorScope";
 import { T } from "../theme";
 import type { TrackerPr } from "../types/tracker";
 import tracker from "../data/tracker.json";
@@ -66,8 +68,16 @@ function Empty({ note }: { note: string }) {
 }
 
 export function PrTrackerPage() {
-  const { ledger, inReview, merged, blockedPrs, blockedLabel } = data;
-  const rows = ledger?.rows ?? [];
+  const { ledger, blockedLabel } = data;
+  // The connector filter. A PR whose connector could not be parsed from its
+  // branch or title cannot be attributed, so it is hidden while a filter is on.
+  const scope = useConnectorScope();
+  const filtered = scope.selected.length > 0;
+  const inReview = data.inReview.filter((p) => scope.inScope(p.connector));
+  const merged = data.merged.filter((p) => scope.inScope(p.connector));
+  const blockedPrs = data.blockedPrs.filter((p) => scope.inScope(p.connector));
+  const rows = (ledger?.rows ?? []).filter((r) => scope.inScope(r.connector));
+  const none = (note: string) => (filtered ? "Nothing here for the selected connectors." : note);
   // Blocked is not a kind of failure — it is work that stopped needing compute
   // and started needing a person. It gets its own column so it cannot hide.
   const inProgress = rows.filter((r) => r.status !== "blocked");
@@ -95,24 +105,27 @@ export function PrTrackerPage() {
             {`${data.repo} · PRs labelled GRACE-auto`}
           </div>
         </div>
-        <Link
-          to="/mvp"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 7,
-            fontSize: 12.5,
-            fontWeight: 600,
-            color: T.accent,
-            textDecoration: "none",
-            border: `1px solid ${T.border}`,
-            borderRadius: 8,
-            padding: "8px 14px",
-            background: T.bgElev,
-          }}
-        >
-          Readiness matrix
-        </Link>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <ConnectorFilter options={CONNECTOR_OPTIONS} selected={scope.selected} onChange={scope.setSelected} align="right" />
+          <Link
+            to={{ pathname: "/mvp", search: scope.search }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: T.accent,
+              textDecoration: "none",
+              border: `1px solid ${T.border}`,
+              borderRadius: 8,
+              padding: "8px 14px",
+              background: T.bgElev,
+            }}
+          >
+            Readiness matrix
+          </Link>
+        </div>
       </header>
 
       <div style={{ padding: "20px 32px 40px", display: "flex", flexDirection: "column", gap: 18, minWidth: 0 }}>
@@ -162,7 +175,7 @@ export function PrTrackerPage() {
           {!ledger ? (
             <Empty note="No run ledger was present when this page was built. The ledger (task.json) is gitignored and lives on the machine running GRACE, so it is absent in CI — this is not the same as nothing being in progress." />
           ) : inProgress.length === 0 ? (
-            <Empty note={`Ledger for run ${ledger.runId ?? "?"} has nothing queued or running.`} />
+            <Empty note={none(`Ledger for run ${ledger.runId ?? "?"} has nothing queued or running.`)} />
           ) : (
             inProgress.map((r) => (
               <div
@@ -211,18 +224,18 @@ export function PrTrackerPage() {
           subtitle={`open pull requests labelled ${blockedLabel}`}
         >
           {blockedPrs.length === 0 ? (
-            <Empty note={`No open pull request carries the ${blockedLabel} label.`} />
+            <Empty note={none(`No open pull request carries the ${blockedLabel} label.`)} />
           ) : (
             blockedPrs.map((p) => <PrRow key={p.number} pr={p} />)
           )}
         </Panel>
 
         <Panel title="In review" subtitle={`open PRs labelled GRACE-auto, excluding those marked ${blockedLabel}`}>
-          {inReview.length === 0 ? <Empty note="No open GRACE pull requests." /> : inReview.map((p) => <PrRow key={p.number} pr={p} />)}
+          {inReview.length === 0 ? <Empty note={none("No open GRACE pull requests.")} /> : inReview.map((p) => <PrRow key={p.number} pr={p} />)}
         </Panel>
 
         <Panel title="Merged" subtitle="labelled GRACE-auto">
-          {merged.length === 0 ? <Empty note="No GRACE-auto pull request has merged yet." /> : merged.map((p) => <PrRow key={p.number} pr={p} />)}
+          {merged.length === 0 ? <Empty note={none("No GRACE-auto pull request has merged yet.")} /> : merged.map((p) => <PrRow key={p.number} pr={p} />)}
         </Panel>
 
         <div style={{ fontSize: 11, color: T.textSubtle }}>

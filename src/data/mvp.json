@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T04:00:49",
+  "generatedAt": "2026-12-01T11:47:05",
   "source": "UCS only (hyperswitch-prism). Scored from Rust source; the field probe is a secondary signal.",
   "provenance": {
     "path": "prism-catalog",
@@ -2939,7 +2939,7 @@
       "scored": 13,
       "effort": 5,
       "pct": 85,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://developer.paypal.com/braintree/graphql/reference",
       "merchant": null,
@@ -2948,7 +2948,7 @@
     },
     {
       "name": "fiservcommercehub",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "met",
@@ -3065,7 +3065,7 @@
       "scored": 32,
       "effort": 14,
       "pct": 84,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://developer.fiserv.com/product/CommerceHub/apis?branch=active",
       "merchant": null,
@@ -3452,7 +3452,7 @@
     },
     {
       "name": "revolv3",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "met",
@@ -3566,7 +3566,7 @@
       "scored": 29,
       "effort": 13,
       "pct": 83,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://docs.revolv3.com/api-reference",
       "merchant": null,
@@ -5683,7 +5683,7 @@
       "scored": 4,
       "effort": 2,
       "pct": 75,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://docs.affirm.com/developers/reference/transaction-api-endpoints",
       "merchant": null,
@@ -7044,7 +7044,7 @@
     },
     {
       "name": "zift",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "met",
@@ -7897,7 +7897,7 @@
       "scored": 8,
       "effort": 8,
       "pct": 62,
-      "credsState": "ready",
+      "credsState": "missing",
       "docsState": "public",
       "docsUrl": "https://apidocs.paynearme.com/devdocs/reference/api-overview",
       "merchant": null,
@@ -8395,7 +8395,7 @@
       "scored": 5,
       "effort": 4,
       "pct": 60,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://www.cashfree.com/docs/api-reference/payments/latest/overview",
       "merchant": null,
@@ -8887,7 +8887,7 @@
       "scored": 12,
       "effort": 16,
       "pct": 58,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://developer.globalpayments.com/ecommerce/getting-started",
       "merchant": null,
@@ -9020,7 +9020,7 @@
     },
     {
       "name": "aci",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "met",
@@ -9133,7 +9133,7 @@
       "scored": 14,
       "effort": 13,
       "pct": 57,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://docs.aciworldwide.com/server-to-server",
       "merchant": null,
@@ -9501,7 +9501,7 @@
       "scored": 11,
       "effort": 16,
       "pct": 55,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://docs.ilixium.com/docs/api/authorisation",
       "merchant": null,
@@ -11432,7 +11432,7 @@
       "scored": 13,
       "effort": 21,
       "pct": 46,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://cert.api2.heartlandportico.com/Hps.Exchange.PosGateway/PosGatewayService.asmx?wsdl",
       "merchant": null,
@@ -12050,7 +12050,7 @@
     },
     {
       "name": "helcim",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "met",
@@ -13375,7 +13375,7 @@
       "scored": 5,
       "effort": 5,
       "pct": 40,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://docs.easebuzz.in/docs/payment-gateway/8ec545c331e6f-initiate-payment-api",
       "merchant": null,
@@ -13498,7 +13498,7 @@
       "scored": 10,
       "effort": 17,
       "pct": 40,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://developer.pinelabsonline.com/docs/introduction",
       "merchant": null,
@@ -14105,7 +14105,7 @@
     },
     {
       "name": "calida",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "gap",
@@ -14574,7 +14574,7 @@
       "scored": 8,
       "effort": 9,
       "pct": 25,
-      "credsState": "ready",
+      "credsState": "missing",
       "docsState": "gated",
       "docsUrl": "https://developer.jpmorgan.com/products/orbital-api",
       "merchant": null,
@@ -15048,7 +15048,7 @@
       "scored": 5,
       "effort": 6,
       "pct": 20,
-      "credsState": "missing",
+      "credsState": "ready",
       "docsState": "public",
       "docsUrl": "https://raw.githubusercontent.com/juspay/hyperswitch/connector-integration-hs/api-reference/v1/openapi_spec_v1.json",
       "merchant": null,
@@ -15057,7 +15057,7 @@
     },
     {
       "name": "hyperpg",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "met",
@@ -15536,7 +15536,7 @@
     },
     {
       "name": "volt",
-      "tier": "alpha",
+      "tier": "sandbox_tested",
       "cells": {
         "accepts": {
           "card": "na",
@@ -16409,7 +16409,7 @@
       "notes": "Recurly \u00b7 Cards \u00b7 New integration \u00b7 credentials already in creds.json",
       "docsState": "public",
       "docsUrl": "https://paystack.com/docs/api/",
-      "credsState": "missing",
+      "credsState": "ready",
       "inQueue": false,
       "merchant": "Recurly"
     },

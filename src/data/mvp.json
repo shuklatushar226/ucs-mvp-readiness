@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-01T12:40:44",
+  "generatedAt": "2026-12-01T16:02:50",
   "source": "UCS only (hyperswitch-prism). Scored from Rust source; the field probe is a secondary signal.",
   "provenance": {
     "path": "prism-catalog",
     "branch": "main",
-    "commit": "e2de2b6",
-    "committedAt": "2026-11-30",
+    "commit": "d640cdd",
+    "committedAt": "2026-12-01",
     "dirty": false
   },
   "paymentMethods": [

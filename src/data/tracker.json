@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T23:20:23",
+  "generatedAt": "2026-12-04T23:40:48",
   "repo": "juspay/hyperswitch-prism",
   "ledger": null,
   "prsOk": true,
@@ -15,7 +15,7 @@
       "connector": "payload",
       "draft": false,
       "author": "shuklatushar226",
-      "updatedAt": "2026-12-04T17:40:33Z",
+      "updatedAt": "2026-12-04T18:06:40Z",
       "mergedAt": null
     },
     {

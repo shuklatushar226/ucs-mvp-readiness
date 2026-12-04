@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T16:30:42",
+  "generatedAt": "2026-12-04T23:20:23",
   "repo": "juspay/hyperswitch-prism",
   "ledger": null,
   "prsOk": true,
@@ -7,6 +7,17 @@
   "blockedPrs": [],
   "warnings": [],
   "inReview": [
+    {
+      "number": 3010,
+      "title": "feat(connector): [Payload] add 4 flows (Authorize/Card, Authorize/Wallet, ...) [GRACE-INCOMPLETE]",
+      "url": "https://github.com/juspay/hyperswitch-prism/pull/3010",
+      "branch": "feat/grace-payload-58d2a8",
+      "connector": "payload",
+      "draft": false,
+      "author": "shuklatushar226",
+      "updatedAt": "2026-12-04T17:40:33Z",
+      "mergedAt": null
+    },
     {
       "number": 2969,
       "title": "feat(connector): [PeachpaymentsS2s] add payment and refund flows",

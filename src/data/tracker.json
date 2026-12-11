@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T15:30:48",
+  "generatedAt": "2026-12-11T16:40:48",
   "repo": "juspay/hyperswitch-prism",
   "ledger": null,
   "prsOk": true,
@@ -7,6 +7,17 @@
   "blockedPrs": [],
   "warnings": [],
   "inReview": [
+    {
+      "number": 2969,
+      "title": "feat(connector): [PeachpaymentsS2s] add payment and refund flows",
+      "url": "https://github.com/juspay/hyperswitch-prism/pull/2969",
+      "branch": "feat/connector-integration-peachpayments-s2s",
+      "connector": "peachpaymentss2s",
+      "draft": false,
+      "author": "peeyushshukla-juspay",
+      "updatedAt": "2026-12-11T11:03:16Z",
+      "mergedAt": null
+    },
     {
       "number": 3012,
       "title": "feat(connector): [Paypal] add 4 flows (Authorize/Wallet, Authorize/Card, SetupMandate/Wallet, ...)",
@@ -27,17 +38,6 @@
       "draft": false,
       "author": "shuklatushar226",
       "updatedAt": "2026-12-04T18:06:40Z",
-      "mergedAt": null
-    },
-    {
-      "number": 2969,
-      "title": "feat(connector): [PeachpaymentsS2s] add payment and refund flows",
-      "url": "https://github.com/juspay/hyperswitch-prism/pull/2969",
-      "branch": "feat/connector-integration-peachpayments-s2s",
-      "connector": "peachpaymentss2s",
-      "draft": false,
-      "author": "peeyushshukla-juspay",
-      "updatedAt": "2026-12-03T10:59:00Z",
       "mergedAt": null
     },
     {
